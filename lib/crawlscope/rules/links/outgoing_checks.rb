@@ -83,6 +83,7 @@ module Crawlscope
             link = grouped_links.first
             next if sitemap_urls.include?(final_url)
             next unless @scope.crawlable_path?(link[:final_path])
+            next if URI.parse(final_url).query
 
             target = @targets.fetch(final_url)
             next unless target.allowed?(@allowed_statuses) && target.html?
