@@ -31,6 +31,22 @@ module Crawlscope
       )
     end
 
+    def link_map(base_url: nil, sitemap_path: nil, **options)
+      resolved_base_url = base_url || @configuration.base_url
+      if resolved_base_url.to_s.strip.empty?
+        raise ConfigurationError, "Link map requires an explicit site URL"
+      end
+
+      LinkMap::Audit.new(
+        base_url: resolved_base_url,
+        sitemap_path: sitemap_path || default_sitemap_path(base_url: resolved_base_url),
+        concurrency: @configuration.concurrency,
+        fetch_executor: @configuration.fetch_executor,
+        timeout_seconds: @configuration.timeout_seconds,
+        **options
+      ).call
+    end
+
     private
 
     def default_base_url

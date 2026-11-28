@@ -30,13 +30,14 @@ Gem::Specification.new do |spec|
   }
 
   spec.files = Dir.chdir(__dir__) do
-    (Dir["exe/**/*", "lib/**/*", "test/**/*"] + ["CHANGELOG.md", "LICENSE.txt", "README.md", "UPGRADE.md", "docs/architecture.md", "docs/rails.md", "docs/rules.md", "docs/server-timing.md"]).select { |file| File.file?(file) }.uniq.sort
+    (Dir["exe/**/*", "lib/**/*", "test/**/*"] + ["CHANGELOG.md", "LICENSE.txt", "README.md", "UPGRADE.md", "docs/architecture.md", "docs/link-map.md", "docs/rails.md", "docs/rules.md", "docs/server-timing.md"]).select { |file| File.file?(file) }.uniq.sort
   end
   spec.bindir = "exe"
   spec.executables = ["crawlscope"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "concurrent-ruby", ">= 1.3"
+  spec.add_dependency "csv", ">= 3.3"
   spec.add_dependency "async", ">= 2.0"
   spec.add_dependency "async-http-faraday", ">= 0.22"
   spec.add_dependency "faraday", ">= 2.0"

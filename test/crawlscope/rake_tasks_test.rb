@@ -59,6 +59,16 @@ class CrawlscopeRakeTasksTest < Minitest::Test
     )
   end
 
+  def test_link_map_passes_rake_arguments_to_cli
+    calls = capture_cli_calls
+
+    Crawlscope::RakeTasks.link_map(url: "http://localhost:3001", sitemap_path: "sitemap.xml", format: "csv", table: "nodes")
+
+    call = calls.fetch(0)
+    assert_equal ["link-map", "--url", "http://localhost:3001", "--sitemap", "sitemap.xml", "--format", "csv", "--table", "nodes"], call.fetch(:argv)
+    assert_same Crawlscope.configuration, call.fetch(:kwargs).fetch(:configuration)
+  end
+
   def test_run_passes_the_shared_configuration_to_cli
     calls = capture_cli_calls
     configuration = Crawlscope.configuration

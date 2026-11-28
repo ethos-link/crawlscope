@@ -9,6 +9,18 @@ module Crawlscope
   class Sitemap
     SITEMAP_NAMESPACE = {"xmlns" => "http://www.sitemaps.org/schemas/sitemap/0.9"}.freeze
 
+    def self.locations(xml)
+      document = Nokogiri::XML(xml)
+      root = document.root&.name
+      case root
+      when "sitemapindex", "urlset"
+        element = (root == "sitemapindex") ? "sitemap" : "url"
+        [root, document.xpath("//xmlns:#{element}/xmlns:loc", SITEMAP_NAMESPACE)]
+      else
+        [root, nil]
+      end
+    end
+
     def initialize(path:, adapter: nil, concurrency: Configuration::DEFAULT_CONCURRENCY, fetch_executor: Configuration::DEFAULT_FETCH_EXECUTOR, profile_token: nil, timeout_seconds: Configuration::DEFAULT_TIMEOUT_SECONDS)
       @path = path
       @adapter = adapter
@@ -35,14 +47,13 @@ module Crawlscope
       end
       return [] if already_visited
 
-      document = Nokogiri::XML(read(source, base_url: base_url))
-      root_name = document.root&.name
-      unless %w[sitemapindex urlset].include?(root_name)
+      root_name, locations = self.class.locations(read(source, base_url: base_url))
+      unless locations
         raise ValidationError, "Sitemap #{source} has unexpected root #{root_name.inspect}"
       end
 
       if root_name == "sitemapindex"
-        child_sources = document.xpath("//xmlns:sitemap/xmlns:loc", SITEMAP_NAMESPACE).map do |node|
+        child_sources = locations.map do |node|
           resolve_child_source(source, node.text.to_s.strip, base_url: base_url)
         end
 
@@ -50,7 +61,7 @@ module Crawlscope
           collect_urls(child_source, base_url: base_url, visited: visited, visited_mutex: visited_mutex)
         end.flatten
       else
-        document.xpath("//xmlns:url/xmlns:loc", SITEMAP_NAMESPACE).map do |node|
+        locations.map do |node|
           Url.normalize_for_base(node.text.to_s.strip, base_url: base_url)
         end
       end

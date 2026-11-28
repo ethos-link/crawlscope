@@ -8,13 +8,14 @@ module Crawlscope
       new(argv, out: out, err: err, **options).call
     end
 
-    def initialize(argv, out:, err:, configuration: Configuration.new, task: nil)
+    def initialize(argv, out:, err:, configuration: Configuration.new, task: nil, invocation: :cli)
       @argv = Array(argv).dup
       @out = out
       @err = err
       @configuration = configuration
       @configuration.output = out
       @task = task
+      @invocation = invocation
     end
 
     def call
@@ -28,6 +29,8 @@ module Crawlscope
         run_validate
       when "ldjson"
         run_ldjson
+      when "link-map"
+        run_link_map
       when "version", "--version", "-v"
         @out.puts(Crawlscope::VERSION)
         0
@@ -37,7 +40,7 @@ module Crawlscope
         @err.puts(general_usage)
         1
       end
-    rescue OptionParser::InvalidOption, OptionParser::MissingArgument, ConfigurationError, ArgumentError => error
+    rescue OptionParser::ParseError, ConfigurationError, ArgumentError => error
       @err.puts(error.message)
       @err.puts("")
       @err.puts(general_usage)
@@ -54,13 +57,86 @@ module Crawlscope
         Usage:
           crawlscope validate --url https://example.com [options]
           crawlscope ldjson --url https://example.com/page [options]
+          crawlscope link-map --url https://example.com [options]
+          crawlscope link-map diff BEFORE.json AFTER.json
           crawlscope version
 
         Commands:
           validate    Audit URLs for metadata, structured data, uniqueness, and links
           ldjson      Validate structured data on one or more URLs
+          link-map    Inspect and compare internal link graphs
           version     Print the gem version
       TEXT
+    end
+
+    def run_link_map
+      return diff_link_maps if @argv.first == "diff"
+
+      options = {base_url: normalized_string(ENV["URL"]), sitemap_path: normalized_string(ENV["SITEMAP"])}
+      output = {}
+      manifest_path = inventory_path = nil
+
+      parser = OptionParser.new do |opts|
+        opts.banner = "Usage: crawlscope link-map --url https://example.com [options]"
+        opts.on("--url URL", "Site origin") { |value| options[:base_url] = value }
+        opts.on("--sitemap PATH_OR_URL", "Local or same-origin sitemap") { |value| options[:sitemap_path] = value }
+        opts.on("--root URL", "Entry root (repeatable, default /)") { |value| (options[:roots] ||= []) << value }
+        opts.on("--path PREFIX", "Allowed path prefix (repeatable)") { |value| (options[:paths] ||= []) << value }
+        opts.on("--exclude-path PREFIX", "Excluded path prefix (repeatable)") { |value| (options[:exclude_paths] ||= []) << value }
+        opts.on("--inventory PATH", "Additional URLs, one per line or in a CSV URL column") { |value| inventory_path = value }
+        opts.on("--manifest PATH", "Expected links and page metadata as JSON") { |value| manifest_path = value }
+        opts.on("--max-pages COUNT", Integer, "Cap starting page requests") { |value| options[:max_pages] = value }
+        opts.on("--max-edges COUNT", Integer, "Cap stored link occurrences") { |value| options[:max_edges] = value }
+        opts.on("--follow-limit COUNT", Integer, "Maximum additional link-discovered pages") { |value| options[:follow_limit] = value }
+        opts.on("--follow-depth COUNT", Integer, "Deepest newly discovered page to fetch") { |value| options[:follow_depth] = value }
+        opts.on("--format FORMAT", %w[json csv dot text], "Output format (default json)") { |value| output[:format] = value }
+        opts.on("--table TABLE", %w[nodes occurrences pairs expected_edges issues], "CSV table (default occurrences)") { |value| output[:table] = value }
+        opts.on("--view VIEW", %w[all contextual], "Link view (default all)") { |value| output[:view] = value }
+        opts.on("--cluster NAME", "Show links involving this topic cluster") { |value| output[:cluster] = value }
+        opts.on("--priority", "Show links involving priority pages") { output[:priority] = true }
+        opts.on("-h", "--help", "Show link-map options") do
+          @out.puts(opts)
+          return 0
+        end
+      end
+      parser.parse!(@argv)
+      raise ConfigurationError, "Unexpected link map arguments" unless @argv.empty?
+
+      options[:manifest] = read_link_map_json(manifest_path) if manifest_path
+      options[:inventory] = read_link_map_inventory(inventory_path) if inventory_path
+      task.link_map(**options).write(@out, sitemap_path: options[:sitemap_path] || @configuration.sitemap_path, invocation: @invocation, **output)
+      0
+    rescue SystemCallError
+      raise ConfigurationError, "Unable to read link map input"
+    end
+
+    def diff_link_maps
+      @argv.shift
+      raise ConfigurationError, "Usage: crawlscope link-map diff BEFORE.json AFTER.json" unless @argv.size == 2
+
+      before, after = @argv.map { |path| read_link_map_json(path) }
+      @out.puts(JSON.generate(LinkMap::Report.diff(before, after)))
+      0
+    end
+
+    def read_link_map_json(path)
+      require "json"
+      JSON.parse(File.read(path))
+    rescue JSON::ParserError, SystemCallError
+      raise ConfigurationError, "Unable to read link map JSON input"
+    end
+
+    def read_link_map_inventory(path)
+      return File.readlines(path, chomp: true).map(&:strip).reject(&:empty?) unless File.extname(path).casecmp?(".csv")
+
+      require "csv"
+      csv = CSV.read(path, headers: true, encoding: "bom|utf-8")
+      header = csv.headers.find { |name| %w[url page pages].include?(name.to_s.strip.downcase) || name.to_s.strip.casecmp?("top pages") }
+      raise ConfigurationError, "Link map inventory CSV needs a URL, Page, or Top pages header" unless header
+
+      csv[header].compact.map(&:strip).reject(&:empty?)
+    rescue CSV::MalformedCSVError
+      raise ConfigurationError, "Unable to read link map inventory CSV"
     end
 
     def run_ldjson
@@ -127,6 +203,7 @@ module Crawlscope
 
     def run_validate
       options = {
+        link_map: ENV["LINK_MAP"] != "0",
         url: normalized_string(ENV["URL"]),
         rule_names: normalized_string(ENV["RULES"]),
         sitemap_path: normalized_string(ENV["SITEMAP"])
@@ -154,6 +231,10 @@ module Crawlscope
           options[:rule_names] = value
         end
 
+        opts.on("--[no-]link-map", "Show the link map from validation pages (default on)") do |value|
+          options[:link_map] = value
+        end
+
         opts.on("--renderer NAME", "Use http or browser rendering") do |value|
           configure_renderer(value.to_sym)
         end
@@ -179,7 +260,7 @@ module Crawlscope
       parser.parse!(@argv)
       @configuration.fetch_executor = :threaded if @configuration.renderer == :browser && !fetch_executor_configured
 
-      result = task.validate(
+      result = task(link_map: options[:link_map]).validate(
         base_url: options[:url],
         sitemap_path: options[:sitemap_path],
         rule_names: options[:rule_names]
@@ -262,8 +343,8 @@ module Crawlscope
       [normalized_string(@configuration.base_url) || "http://localhost:3000"]
     end
 
-    def task
-      @task ||= Run.new(configuration: @configuration, reporter: Reporter.new(io: @out))
+    def task(link_map: true)
+      @task ||= Run.new(configuration: @configuration, reporter: Reporter.new(io: @out, link_map: link_map, invocation: @invocation))
     end
   end
 end
