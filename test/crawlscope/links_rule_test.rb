@@ -333,6 +333,26 @@ class CrawlscopeLinksRuleTest < Minitest::Test
     assert_equal "https://example.com/hidden", issue.url
   end
 
+  def test_query_destinations_do_not_require_sitemap_entries
+    issues = Crawlscope::IssueCollection.new
+    resolver = lambda do |url|
+      status = url.include?("billing=invalid") ? 404 : 200
+      {crawled: false, error: nil, final_url: url, html: true, status: status}
+    end
+    guide = page(url: "https://example.com/guide", body: <<~HTML)
+      <a href="/contact?from=guide&amp;intent=custom">Contact</a>
+      <a href="/pricing?billing=invalid">Invalid billing option</a>
+    HTML
+
+    Crawlscope::Rules::Links.new.call(
+      urls: [guide.url], pages: [guide], issues: issues, context: context(resolver: resolver)
+    )
+
+    refute_includes issues.map(&:code), :indexable_page_missing_from_sitemap
+    broken = issues.find { |issue| issue.code == :broken_internal_link }
+    assert_equal "https://example.com/pricing?billing=invalid", broken&.url
+  end
+
   def test_does_not_report_noindex_internal_pages_missing_from_sitemap
     issues = Crawlscope::IssueCollection.new
     resolver = lambda do |target_url|

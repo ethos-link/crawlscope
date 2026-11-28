@@ -133,6 +133,11 @@ Nofollow warnings exclude self-links and destinations that explicitly declare
 including query URLs, still produce nofollow warnings. Broken and redirected
 links remain checked. No host configuration changes are required.
 
+The `indexable_page_missing_from_sitemap` warning now applies only to resolved
+destinations without a query string. Keep the URLs you intend to index in the
+sitemap and update any warning-count baselines that included query variants.
+Existing sitemap entries with query strings still receive sitemap validation.
+
 ### Structured-data length errors include the measured size
 
 String-length schema errors now include an optional `length` field with the
