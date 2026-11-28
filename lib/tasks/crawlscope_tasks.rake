@@ -1,7 +1,12 @@
 namespace :crawlscope do
-  desc "Validate URLs with all default Crawlscope rules. Args: [url,sitemap,rules]. ENV: URL, SITEMAP, RULES, JS=1, TIMEOUT, NETWORK_IDLE_TIMEOUT, CONCURRENCY, FETCH_EXECUTOR"
+  desc "Validate URLs with all default Crawlscope rules. Args: [url,sitemap,rules]. ENV: URL, SITEMAP, RULES, LINK_MAP=0, JS=1, TIMEOUT, NETWORK_IDLE_TIMEOUT, CONCURRENCY, FETCH_EXECUTOR"
   task :validate, [:url, :sitemap, :rules] => :environment do |_task, args|
     Crawlscope::RakeTasks.validate(url: args[:url], sitemap_path: args[:sitemap], rule_names: args[:rules])
+  end
+
+  desc "Export the internal link map (JSON, CSV, DOT, or text). Args: [url,sitemap,format,table]. ENV: URL, SITEMAP"
+  task :link_map, [:url, :sitemap, :format, :table] => :environment do |_task, args|
+    Crawlscope::RakeTasks.link_map(url: args[:url], sitemap_path: args[:sitemap], format: args[:format], table: args[:table])
   end
 
   namespace :validate do

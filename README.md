@@ -30,6 +30,13 @@ The default rule set includes:
 - content-quality checks
 - internal-link checks
 
+## Internal link map
+
+Run `crawlscope link-map --url https://example.com` to export a sitemap-based
+internal link graph, inspect observed click depth, and compare expected links.
+The command also supports CSV, DOT, and before/after snapshots. See the
+[link map guide](docs/link-map.md) for CLI, Ruby, and Rails examples.
+
 ## Documentation
 
 This README and the linked repository guides describe the checked-out code.

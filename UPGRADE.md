@@ -37,6 +37,14 @@ in the README; the shared workflow does not inherit another gem's permission.
 
 ## Next Release
 
+### Validation console output
+
+`crawlscope validate` and `crawlscope:validate` now show a link map summary
+using the pages validation fetched. Exit codes are unchanged. If a script
+expects the previous console output, pass `--no-link-map` to the CLI or set
+`LINK_MAP=0` for Rake. Ruby callers can pass
+`Crawlscope::Reporter.new(io: io, link_map: false)` to `Crawlscope::Run.new`.
+
 ### Review publication dates
 
 Standalone and nested reviews now accept a date (`2026-09-16`) or timestamp for

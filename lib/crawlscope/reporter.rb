@@ -4,8 +4,10 @@ module Crawlscope
   class Reporter
     GROUP_LABELS = Reporting::IssuePresenter::GROUP_LABELS
 
-    def initialize(io:)
+    def initialize(io:, link_map: true, invocation: :cli)
       @io = io
+      @link_map = link_map
+      @invocation = invocation
     end
 
     def report(result)
@@ -28,9 +30,18 @@ module Crawlscope
       end
 
       ServerTiming::Reporter.new(io: @io).report(result.server_timing_summary, base_url: result.base_url)
+      report_link_map(result) if @link_map
     end
 
     private
+
+    def report_link_map(result)
+      report = LinkMap::Audit.new(base_url: result.base_url).from_pages(urls: result.urls, pages: result.pages)
+      @io.puts("")
+      report.write_summary(@io, sitemap_path: result.sitemap_path, source: "HTML fetched during validation", invocation: @invocation)
+    rescue ConfigurationError => error
+      @io.puts("", "Internal link map", "  Summary unavailable: #{error.message}")
+    end
 
     def status_for(issues)
       grouped = issues.by_severity

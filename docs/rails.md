@@ -103,6 +103,15 @@ because async fetch execution is only supported with HTTP rendering.
 
 `crawlscope:validate:ldjson` is separate because it directly checks the URL or semicolon-separated URLs in `URL`; it does not crawl the sitemap. Without `URL`, it checks the configured base URL, falling back to `http://localhost:3000`.
 
+## Internal link map
+
+Run `bin/rails crawlscope:link_map` to export JSON using the application's
+sitemap settings. `bin/rails crawlscope:validate` includes the link map
+summary using the pages it already fetched. Set `LINK_MAP=0` to hide the
+summary. In a runner script or task, use
+`Crawlscope::Run.new.link_map` after applying the generated configuration.
+[Link map guide](link-map.md)
+
 ## Structured Data URL Audit
 
 For one-off structured-data checks:

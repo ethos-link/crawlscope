@@ -12,12 +12,22 @@ module Crawlscope
       run("ldjson", argv: ldjson_argv(urls: urls))
     end
 
+    def link_map(url: nil, sitemap_path: nil, format: nil, table: nil)
+      argv = [
+        option_pair("--url", url),
+        option_pair("--sitemap", sitemap_path),
+        option_pair("--format", format),
+        option_pair("--table", table)
+      ].compact.flatten
+      run("link-map", argv: argv)
+    end
+
     def validate_rule(rule, url: nil, sitemap_path: nil)
       validate(url: url, sitemap_path: sitemap_path, rule_names: rule)
     end
 
     def run(command, argv: [], configuration: Crawlscope.configuration)
-      status = Cli.start([command, *argv], out: $stdout, err: $stderr, configuration: configuration)
+      status = Cli.start([command, *argv], out: $stdout, err: $stderr, configuration: configuration, invocation: :rake)
       exit(status) unless status.zero?
     end
 
