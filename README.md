@@ -150,6 +150,19 @@ characters for an Article JSON-LD `headline`. These are separate Crawlscope
 validation limits for separate fields. Server timing lists pages only when the
 reported duration exceeds 50 ms; aggregate statistics include all responses.
 
+For a directory that uses query parameters on pagination links, set
+`CRAWLSCOPE_PAGINATION_PARAMETERS` to a comma-separated list of public
+parameter names, such as `page` or `after`. Validation follows same-path,
+same-origin query links marked with `rel="next"` when the links rule is
+enabled. These pages supply link evidence and count toward fetched pages.
+Validation caps this traversal at 2,500 additional pages. The standalone link
+map also respects its follow-depth and page limits. Allowlisted query values
+can appear in the output, so only enable parameters with public values.
+
+Set `CRAWLSCOPE_DESCRIPTION_MIN_LENGTH` or `CRAWLSCOPE_MIN_VISIBLE_WORDS`
+to set the corresponding minimum. A value of zero disables that length
+warning. The metadata rule still reports missing descriptions.
+
 ## Ruby Usage
 
 ```ruby

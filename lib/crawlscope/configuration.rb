@@ -60,6 +60,14 @@ module Crawlscope
       value.nil? ? $stdout : value
     end
 
+    attr_writer :description_min_length, :min_visible_words, :pagination_parameters
+
+    def pagination_parameters
+      value = resolve(@pagination_parameters)
+      value ||= ENV["CRAWLSCOPE_PAGINATION_PARAMETERS"].to_s.split(",")
+      Array(value).map(&:strip).reject(&:empty?).uniq
+    end
+
     def profile_token
       resolve(@profile_token) || ENV["CRAWLSCOPE_PROFILE_TOKEN"]
     end
@@ -79,7 +87,9 @@ module Crawlscope
       value = resolve(@rule_registry)
       return value unless value.nil?
 
-      RuleRegistry.default(site_name: site_name, required_types: required_structured_data_types)
+      RuleRegistry.default(site_name: site_name, required_types: required_structured_data_types,
+        description_min_length: threshold(@description_min_length, "CRAWLSCOPE_DESCRIPTION_MIN_LENGTH", Rules::Metadata::DESCRIPTION_MIN_LENGTH),
+        min_visible_words: threshold(@min_visible_words, "CRAWLSCOPE_MIN_VISIBLE_WORDS", Rules::ContentQuality::MIN_VISIBLE_WORDS))
     end
 
     def audit(base_url: self.base_url, sitemap_path: self.sitemap_path, rule_names: nil)
@@ -98,6 +108,7 @@ module Crawlscope
         concurrency: concurrency,
         fetch_executor: fetch_executor,
         network_idle_timeout_seconds: network_idle_timeout_seconds,
+        pagination_parameters: pagination_parameters,
         profile_token: profile_token,
         renderer: renderer,
         timeout_seconds: timeout_seconds,
@@ -137,6 +148,18 @@ module Crawlscope
 
     def resolve(value)
       value.respond_to?(:call) ? value.call : value
+    end
+
+    def threshold(value, key, default)
+      raw = resolve(value) || ENV[key]
+      return default if raw.nil?
+
+      number = raw.is_a?(Integer) ? raw : Integer(raw, 10)
+      return number unless number.negative?
+
+      raise ArgumentError
+    rescue ArgumentError, TypeError
+      raise ConfigurationError, "#{key} must be a non-negative integer"
     end
 
     def positive_integer(value, default:, name:)

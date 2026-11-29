@@ -13,7 +13,7 @@ module Crawlscope
         end
 
         def call(urls:, pages:, issues:)
-          sitemap_urls = urls.map { |url| Url.normalize(url, base_url: @base_url) }.compact
+          sitemap_urls = urls.filter_map { |url| Url.normalize(url, base_url: @base_url) }.to_set
           sitemap_pages = pages.select do |page|
             page.html? && sitemap_urls.include?(page.normalized_url) && page.normalized_url.to_s == page.normalized_final_url.to_s
           end
@@ -21,12 +21,14 @@ module Crawlscope
 
           canonical_entries = canonical_entries_for(sitemap_pages)
           @targets.resolve_all(canonical_entries.map { |entry| entry.fetch(:canonical_url) })
+          orphans = issues.select { |issue| issue.code == :orphan_page }.map(&:url).to_set
 
           canonical_entries.each do |entry|
             page = entry.fetch(:page)
             canonical_url = entry.fetch(:canonical_url)
             canonical_path = entry.fetch(:canonical_path)
-            if canonical_path && !root_path?(canonical_path) && @graph.dofollow_count(canonical_url).zero?
+            if canonical_path && !root_path?(canonical_path) && !orphans.include?(canonical_url) &&
+                @graph.dofollow_count(canonical_url).zero?
               issues.add(
                 code: :canonical_no_internal_inlinks,
                 severity: :warning,

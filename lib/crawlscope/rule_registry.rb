@@ -9,14 +9,15 @@ module Crawlscope
       @default_codes = Array(default_codes).map(&:to_sym)
     end
 
-    def self.default(site_name: nil, required_types: nil)
+    def self.default(site_name: nil, required_types: nil, description_min_length: Rules::Metadata::DESCRIPTION_MIN_LENGTH,
+      min_visible_words: Rules::ContentQuality::MIN_VISIBLE_WORDS)
       new(
         rules: [
           Rules::Indexability.new,
-          Rules::Metadata.new(site_name: site_name),
+          Rules::Metadata.new(site_name: site_name, description_min_length: description_min_length),
           Rules::StructuredData.new(required_types: required_types),
           Rules::Uniqueness.new,
-          Rules::ContentQuality.new,
+          Rules::ContentQuality.new(min_visible_words: min_visible_words),
           Rules::Links.new
         ],
         default_codes: %i[indexability metadata structured_data uniqueness content_quality links]

@@ -171,7 +171,8 @@ class CrawlscopeLinksRuleTest < Minitest::Test
     Crawlscope::Rules::Links.new.call(
       urls: ["https://example.com/guide", "https://example.com/pricing"],
       pages: [
-        page(url: "https://example.com/guide", body: "<main><a href=\"/pricing\">Pricing</a></main>"),
+        page(url: "https://example.com/guide",
+          body: '<link rel="canonical" href="/guide"><main><a href="/pricing">Pricing</a></main>'),
         page(url: "https://example.com/pricing", body: "<main><p>Pricing</p></main>")
       ],
       issues: issues,
@@ -182,6 +183,7 @@ class CrawlscopeLinksRuleTest < Minitest::Test
     assert orphan_issue
     assert_includes issues.to_a.map(&:code), :low_dofollow_inlinks
     assert_equal "https://example.com/guide", orphan_issue.url
+    refute_includes issues.to_a.map(&:code), :canonical_no_internal_inlinks
   end
 
   def test_reports_pages_with_no_outgoing_internal_links

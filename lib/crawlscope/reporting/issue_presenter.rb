@@ -30,7 +30,7 @@ module Crawlscope
         incomplete_open_graph_tags: "Missing Open Graph tags",
         title_too_long: "Title exceeds #{Rules::Metadata::TITLE_MAX_LENGTH} characters",
         meta_description_too_long: "Meta description exceeds #{Rules::Metadata::DESCRIPTION_MAX_LENGTH} characters",
-        meta_description_too_short: "Meta description below #{Rules::Metadata::DESCRIPTION_MIN_LENGTH} characters",
+        meta_description_too_short: "Short meta description",
         duplicate_content_fingerprint: "Duplicate page text",
         near_duplicate_content: "Similar page text",
         near_duplicate_scan_skipped: "Similar-page check skipped"
@@ -85,8 +85,10 @@ module Crawlscope
           end
         when :unexpected_status
           return "HTTP #{details[:status]}" if details[:status]
-        when :title_too_long, :meta_description_too_long, :meta_description_too_short
+        when :title_too_long, :meta_description_too_long
           return "#{details[:length]} characters" if details[:length]
+        when :meta_description_too_short
+          return "#{details[:length]} characters; minimum #{details[:minimum]}" if details[:minimum]
         when :broken_internal_link
           return "linked URL returns HTTP #{details[:status]}"
         when :unresolved_internal_link

@@ -4,10 +4,11 @@ module Crawlscope
   class Reporter
     GROUP_LABELS = Reporting::IssuePresenter::GROUP_LABELS
 
-    def initialize(io:, link_map: true, invocation: :cli)
+    def initialize(io:, link_map: true, invocation: :cli, pagination_parameters: [])
       @io = io
       @link_map = link_map
       @invocation = invocation
+      @pagination_parameters = pagination_parameters
     end
 
     def report(result)
@@ -36,7 +37,8 @@ module Crawlscope
     private
 
     def report_link_map(result)
-      report = LinkMap::Audit.new(base_url: result.base_url).from_pages(urls: result.urls, pages: result.pages)
+      report = LinkMap::Audit.new(base_url: result.base_url, pagination_parameters: @pagination_parameters)
+        .from_pages(urls: result.urls, pages: result.pages)
       @io.puts("")
       report.write_summary(@io, sitemap_path: result.sitemap_path, source: "HTML fetched during validation", invocation: @invocation)
     rescue ConfigurationError => error

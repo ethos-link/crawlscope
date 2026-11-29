@@ -60,6 +60,51 @@ class CrawlscopeCrawlTest < Minitest::Test
     assert_empty result.issues.to_a
   end
 
+  def test_pagination_supplies_link_evidence_without_validating_the_pages_as_sitemap_entries
+    origin = "https://example.com"
+    paths = ["/", "/catalog", "/product"]
+    File.write(@sitemap_path, %(<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">#{paths.map { |path| "<url><loc>#{origin}#{path}</loc></url>" }.join}</urlset>))
+    headers = {"Content-Type" => "text/html"}
+    stub_request(:get, "#{origin}/").to_return(headers: headers, body: '<a href="/catalog">Catalog</a>')
+    stub_request(:get, "#{origin}/catalog").to_return(headers: headers,
+      body: '<a rel="next" href="?after=one#results">More</a>')
+    pagination = stub_request(:get, "#{origin}/catalog?after=one").to_return(headers: headers,
+      body: '<a rel="next" href="?after=two">More</a>')
+    stub_request(:get, "#{origin}/catalog?after=two").to_return(headers: headers,
+      body: '<a href="/product">Product</a><a rel="next" href="?after=one">Cycle</a>')
+    stub_request(:get, "#{origin}/product").to_return(headers: headers, body: "<h1>Product</h1>")
+
+    result = Crawlscope::Crawl.new(
+      base_url: origin, sitemap_path: @sitemap_path, pagination_parameters: ["after"],
+      rules: [Crawlscope::Rules::Links.new, Crawlscope::Rules::Metadata.new],
+      schema_registry: Crawlscope::SchemaRegistry.default
+    ).call
+    report = Crawlscope::LinkMap::Audit.new(base_url: origin, pagination_parameters: ["after"])
+      .from_pages(urls: result.urls, pages: result.pages)
+    product = report.to_h.fetch(:nodes).find { |node| node.fetch(:url) == "#{origin}/product" }
+
+    assert_equal 4, product.fetch(:click_depth)
+    assert_requested pagination, times: 1
+    assert result.issues.none? { |issue| issue.code == :orphan_page && issue.url == "#{origin}/product" }
+    assert result.issues.none? { |issue| issue.category == :metadata && issue.url.include?("?after=") }
+  end
+
+  def test_reports_a_broken_sitemap_url_once_and_keeps_its_link_source
+    origin = "https://example.com"
+    File.write(@sitemap_path, %(<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>#{origin}/</loc></url><url><loc>#{origin}/gone</loc></url></urlset>))
+    stub_request(:get, "#{origin}/").to_return(headers: {"Content-Type" => "text/html"}, body: '<a href="/gone">Gone</a>')
+    stub_request(:get, "#{origin}/gone").to_return(status: 404)
+
+    result = Crawlscope::Crawl.new(
+      base_url: origin, sitemap_path: @sitemap_path, rules: [Crawlscope::Rules::Links.new],
+      schema_registry: Crawlscope::SchemaRegistry.default
+    ).call
+
+    findings = result.issues.select { |issue| issue.url == "#{origin}/gone" }
+    assert_equal [:unexpected_status], findings.map(&:code)
+    assert_equal ["#{origin}/"], findings.first.details.fetch(:source_urls)
+  end
+
   def test_http_renderer_defaults_to_async_executor
     crawl = Crawlscope::Crawl.new(
       base_url: "https://example.com",

@@ -12,8 +12,9 @@ module Crawlscope
 
       attr_reader :code
 
-      def initialize(site_name: nil)
+      def initialize(site_name: nil, description_min_length: DESCRIPTION_MIN_LENGTH)
         @site_name = site_name.to_s.strip
+        @description_min_length = description_min_length
         @code = :metadata
       end
 
@@ -116,8 +117,8 @@ module Crawlscope
 
         if description.empty?
           issues.add(code: :missing_meta_description, severity: :warning, category: :metadata, url: page.url, message: "missing meta description", details: {})
-        elsif description.length < DESCRIPTION_MIN_LENGTH
-          issues.add(code: :meta_description_too_short, severity: :warning, category: :metadata, url: page.url, message: "meta description: #{description.length} characters; minimum #{DESCRIPTION_MIN_LENGTH}", details: {length: description.length, minimum: DESCRIPTION_MIN_LENGTH})
+        elsif description.length < @description_min_length
+          issues.add(code: :meta_description_too_short, severity: :warning, category: :metadata, url: page.url, message: "meta description: #{description.length} characters; minimum #{@description_min_length}", details: {length: description.length, minimum: @description_min_length})
         elsif description.length > DESCRIPTION_MAX_LENGTH
           issues.add(code: :meta_description_too_long, severity: :warning, category: :metadata, url: page.url, message: "meta description: #{description.length} characters; maximum #{DESCRIPTION_MAX_LENGTH}", details: {length: description.length})
         end

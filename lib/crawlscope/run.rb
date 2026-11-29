@@ -2,7 +2,7 @@
 
 module Crawlscope
   class Run
-    def initialize(configuration: Crawlscope.configuration, reporter: Reporter.new(io: configuration.output))
+    def initialize(configuration: Crawlscope.configuration, reporter: nil)
       @configuration = configuration
       @reporter = reporter
     end
@@ -16,7 +16,7 @@ module Crawlscope
       )
 
       result = crawl.call
-      @reporter.report(result)
+      (@reporter ||= Reporter.new(io: @configuration.output, pagination_parameters: @configuration.pagination_parameters)).report(result)
       result
     end
 
@@ -43,6 +43,7 @@ module Crawlscope
         concurrency: @configuration.concurrency,
         fetch_executor: @configuration.fetch_executor,
         timeout_seconds: @configuration.timeout_seconds,
+        pagination_parameters: @configuration.pagination_parameters,
         **options
       ).call
     end

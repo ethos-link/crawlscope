@@ -24,12 +24,13 @@ module Crawlscope
           href = node["href"].strip
           next if href.empty? || href.start_with?("#")
 
-          target, reason = @scope.resolve(href, base: base)
+          rel = node["rel"].to_s.downcase.split.uniq.sort & %w[alternate author bookmark external help license next nofollow noopener noreferrer prev search sponsored tag ugc]
+          continuation = @scope.pagination_target(href, source: source) if rel.include?("next")
+          target, reason = @scope.resolve(continuation || href, base: base, pagination: !continuation.nil?)
           @exclusions["link:#{reason}"] += 1 if reason
           next unless target || reason == "query"
 
           position = position(node)
-          rel = node["rel"].to_s.downcase.split.uniq.sort & %w[alternate author bookmark external help license next nofollow noopener noreferrer prev search sponsored tag ugc]
           yield({
             source_url: source, raw_href: href.split(/[?#]/, 2).first, target_url: target,
             anchor_text: text(node.text), image_alt: text(node.css("img[alt]").map { |image| image["alt"] }.join(" ")),

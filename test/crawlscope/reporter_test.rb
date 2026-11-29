@@ -358,7 +358,7 @@ class CrawlscopeReporterTest < Minitest::Test
     )
 
     assert_includes output, "Metadata: Meta description exceeds 160 characters (1 warning)\n  - /page  184 characters"
-    assert_includes output, "Metadata: Meta description below 110 characters (1 warning)\n  - /page  40 characters"
+    assert_includes output, "Metadata: Short meta description (1 warning)\n  - /page  40 characters; minimum 110"
     assert_includes output, "Metadata: Title exceeds 72 characters (1 warning)\n  - /page  80 characters"
     refute_includes output, "meta description:"
     refute_includes output, "maximum 160"
