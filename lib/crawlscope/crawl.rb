@@ -2,7 +2,7 @@
 
 module Crawlscope
   class Crawl
-    def initialize(base_url:, sitemap_path:, rules:, schema_registry:, browser_factory: nil, concurrency: Configuration::DEFAULT_CONCURRENCY, fetch_executor: nil, network_idle_timeout_seconds: Configuration::DEFAULT_BROWSER_NETWORK_IDLE_TIMEOUT_SECONDS, profile_token: nil, renderer: :http, scroll_page: Configuration::DEFAULT_BROWSER_SCROLL_PAGE, timeout_seconds: Configuration::DEFAULT_TIMEOUT_SECONDS, allowed_statuses: Configuration::DEFAULT_ALLOWED_STATUSES)
+    def initialize(base_url:, sitemap_path:, rules:, schema_registry:, browser_factory: nil, concurrency: Configuration::DEFAULT_CONCURRENCY, fetch_executor: nil, network_idle_timeout_seconds: Configuration::DEFAULT_BROWSER_NETWORK_IDLE_TIMEOUT_SECONDS, pagination_parameters: [], profile_token: nil, renderer: :http, scroll_page: Configuration::DEFAULT_BROWSER_SCROLL_PAGE, timeout_seconds: Configuration::DEFAULT_TIMEOUT_SECONDS, allowed_statuses: Configuration::DEFAULT_ALLOWED_STATUSES)
       @base_url = base_url
       @sitemap_path = sitemap_path
       @rules = Array(rules)
@@ -10,6 +10,7 @@ module Crawlscope
       @browser_factory = browser_factory
       @concurrency = concurrency
       @network_idle_timeout_seconds = network_idle_timeout_seconds
+      @pagination_parameters = pagination_parameters
       @profile_token = profile_token
       @renderer = renderer.to_sym
       @fetch_executor = fetch_executor || default_fetch_executor
@@ -24,21 +25,23 @@ module Crawlscope
       urls = sitemap_urls
 
       @page_fetcher = page
-      pages = Crawler.new(page_fetcher: @page_fetcher, concurrency: @concurrency, fetch_executor: @fetch_executor).call(urls)
+      crawler = Crawler.new(page_fetcher: @page_fetcher, concurrency: @concurrency, fetch_executor: @fetch_executor)
+      pages = crawler.call(urls)
       issues = IssueCollection.new
 
-      collect(pages, issues)
+      pagination = pagination_pages(crawler, pages, issues)
       @target_resolver = Crawling::TargetResolver.new(
-        base_url: @base_url, pages: pages,
-        crawler: Crawler.new(page_fetcher: @page_fetcher, concurrency: @concurrency, fetch_executor: @fetch_executor)
+        base_url: @base_url, pages: pages + pagination, crawler: crawler
       )
-      scan(urls, pages, issues)
+      pagination_sources = pagination.select { |page| page.status == 200 && !redirected?(page) }
+      scan(urls, pages, pagination_sources, issues)
+      issues = collect(pages, issues)
 
       Result.new(
         base_url: @base_url,
         sitemap_path: @sitemap_path,
         urls: urls,
-        pages: pages,
+        pages: pages + pagination,
         issues: issues
       )
     ensure
@@ -100,20 +103,46 @@ module Crawlscope
     end
 
     def collect(pages, issues)
+      reported = issues.filter_map do |issue|
+        [issue.url, issue] if issue.code == :broken_internal_link
+      end.to_h
+      combined = Set.new
+      result = IssueCollection.new
       pages.each do |page|
         if page.error
-          issues.add(code: :fetch_failed, severity: :error, category: :crawl, url: page.url, message: page.error, details: {})
+          result.add(code: :fetch_failed, severity: :error, category: :crawl, url: page.url, message: page.error, details: {})
         elsif !@allowed_statuses.include?(page.status)
-          issues.add(code: :unexpected_status, severity: :error, category: :crawl, url: page.url, message: "HTTP #{page.status}", details: {status: page.status})
+          link = reported[page.normalized_url]
+          details = {status: page.status}
+          if link && link.details[:status] == page.status
+            details.merge!(link.details)
+            combined.add(link)
+          end
+          result.add(code: :unexpected_status, severity: :error, category: :crawl, url: page.url, message: "HTTP #{page.status}", details: details)
         elsif redirected?(page)
-          issues.add(code: :sitemap_redirect_url, severity: :warning, category: :sitemaps, url: page.url, message: "sitemap URL redirects to #{page.final_url}", details: {final_url: page.final_url, status: page.status})
+          result.add(code: :sitemap_redirect_url, severity: :warning, category: :sitemaps, url: page.url, message: "sitemap URL redirects to #{page.final_url}", details: {final_url: page.final_url, status: page.status})
         end
       end
+      issues.each { |issue| result.add(issue) unless combined.include?(issue) }
+      result
     end
 
-    def scan(urls, pages, issues)
+    def pagination_pages(crawler, pages, issues)
+      return [] if @pagination_parameters.empty? || !@rules.any?(Rules::Links)
+
+      pagination = Crawling::Pagination.new(crawler: crawler, parameters: @pagination_parameters)
+      additional = pagination.call(pages)
+      if pagination.limited
+        issues.add(code: :pagination_limit, severity: :notice, category: :links, url: @base_url,
+          message: "Link coverage is partial: pagination exceeded #{Crawling::Pagination::MAX_PAGES} pages", details: {})
+      end
+      additional
+    end
+
+    def scan(urls, pages, pagination, issues)
       @rules.each do |rule|
-        rule.call(urls: urls, pages: pages, issues: issues, context: context)
+        sources = rule.is_a?(Rules::Links) ? pages + pagination : pages
+        rule.call(urls: urls, pages: sources, issues: issues, context: context)
       end
     end
 

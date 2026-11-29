@@ -344,7 +344,8 @@ module Crawlscope
     end
 
     def task(link_map: true)
-      @task ||= Run.new(configuration: @configuration, reporter: Reporter.new(io: @out, link_map: link_map, invocation: @invocation))
+      @task ||= Run.new(configuration: @configuration, reporter: Reporter.new(io: @out, link_map: link_map,
+        invocation: @invocation, pagination_parameters: @configuration.pagination_parameters))
     end
   end
 end

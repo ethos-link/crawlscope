@@ -10,8 +10,8 @@ module Crawlscope
       def initialize(base_url:, sitemap_path: nil, roots: nil, inventory: [], manifest: {}, paths: ["/"], exclude_paths: [],
         max_pages: 10_000, max_edges: 100_000, follow_limit: 0, follow_depth: 3,
         concurrency: Configuration::DEFAULT_CONCURRENCY, fetch_executor: Configuration::DEFAULT_FETCH_EXECUTOR,
-        timeout_seconds: Configuration::DEFAULT_TIMEOUT_SECONDS)
-        @scope = Scope.new(base_url, paths: paths, exclude_paths: exclude_paths)
+        timeout_seconds: Configuration::DEFAULT_TIMEOUT_SECONDS, pagination_parameters: [])
+        @scope = Scope.new(base_url, paths: paths, exclude_paths: exclude_paths, pagination_parameters: pagination_parameters)
         @sitemap_path = sitemap_path
         @roots = roots.nil? ? ["#{@scope.origin}/"] : Array(roots)
         @inventory = inventory
@@ -52,13 +52,13 @@ module Crawlscope
         roots = prepare_graph
         sitemap = scoped_urls(urls, "sitemap")
         pages.each do |page|
-          url, reason = @scope.resolve(page.url)
+          url, reason = @scope.resolve(page.url, pagination: true)
           if reason
             @exclusions["page:#{reason}"] += 1
             next
           end
 
-          final, reason = @scope.resolve(page.final_url || page.url)
+          final, reason = @scope.resolve(page.final_url || page.url, pagination: true)
           if reason
             @responses[url] = {coverage: reason}
             next

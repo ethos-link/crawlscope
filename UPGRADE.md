@@ -37,6 +37,19 @@ in the README; the shared workflow does not inherit another gem's permission.
 
 ## Next Release
 
+### Paginated link evidence
+
+Set `config.pagination_parameters` or
+`CRAWLSCOPE_PAGINATION_PARAMETERS` to the public query parameter names
+used on links marked `rel="next"`. With the links rule enabled, opt-in
+validation includes the additional fetches in `Result.pages`. Use
+`Result.urls` for the sitemap inventory. The standalone link map includes
+these links subject to its follow limits.
+
+A broken sitemap URL now yields one `unexpected_status` issue with
+`details[:source_urls]` when it also has broken incoming links. A page
+with zero incoming links is reported once as an orphan.
+
 ### Validation console output
 
 `crawlscope validate` and `crawlscope:validate` now show a link map summary

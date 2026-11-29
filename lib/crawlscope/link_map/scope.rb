@@ -7,7 +7,7 @@ module Crawlscope
 
       attr_reader :origin
 
-      def initialize(base_url, paths:, exclude_paths:)
+      def initialize(base_url, paths:, exclude_paths:, pagination_parameters: [])
         base = URI.parse(base_url.to_s)
         unless base.is_a?(URI::HTTP) && base.host && !base.userinfo && !base.query && !base.fragment
           raise ConfigurationError, "Link map requires a public HTTP(S) base URL without credentials, query, or fragment"
@@ -17,11 +17,12 @@ module Crawlscope
         @link_scope = Rules::Links::Scope.new
         @paths = path_prefixes(paths)
         @exclude_paths = path_prefixes(exclude_paths)
+        @pagination_parameters = pagination_parameters
       rescue URI::Error
         raise ConfigurationError, "Invalid link map base URL"
       end
 
-      def resolve(value, base: "#{origin}/", control: false)
+      def resolve(value, base: "#{origin}/", control: false, pagination: false)
         return [nil, "invalid_url"] unless value.is_a?(String) && !value.empty? && value.bytesize <= MAX_URL_BYTES
 
         uri = URI.join(base, value)
@@ -33,13 +34,17 @@ module Crawlscope
         path = self.class.normalize_path(uri.path)
         return [nil, "unsafe_path"] if path.match?(%r{(?:\A|/)\.{1,2}(?:/|\z)|//|;|%(?:[01][\da-f]|2[35f]|3[bf]|5c|7f)}i)
         return [nil, "outside_paths"] unless control || included_path?(path)
-        return [nil, "query"] if uri.query
+        return [nil, "query"] if uri.query && (!pagination || !pagination_target(uri.to_s, source: uri.to_s))
 
         uri.path = path
         uri.fragment = nil
         [uri.to_s, nil]
       rescue URI::Error, ArgumentError
         [nil, "invalid_url"]
+      end
+
+      def pagination_target(href, source:)
+        Crawling::Pagination.target(href, source: source, parameters: @pagination_parameters)
       end
 
       def self.normalize_path(path)
