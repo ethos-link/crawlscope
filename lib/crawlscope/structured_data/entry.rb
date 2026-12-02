@@ -2,7 +2,11 @@
 
 module Crawlscope
   module StructuredData
-    Entry = Data.define(:url, :status, :structured_items, :errors, :fetch_error, :content_type, :skipped_reason) do
+    Entry = Data.define(:url, :status, :structured_items, :errors, :fetch_error, :content_type, :skipped_reason, :warnings) do
+      def initialize(warnings: [], **attributes)
+        super(**attributes, warnings: warnings)
+      end
+
       def json_ld_count
         structured_items.count { |item| item[:source] == "json-ld" }
       end

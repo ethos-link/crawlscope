@@ -47,6 +47,10 @@ module Crawlscope
       type = item.is_a?(Hash) ? item["@type"] : nil
       return errors if type.nil?
 
+      if type.is_a?(Array)
+        return errors + type.flat_map { |entry| validate(item.except("@graph").merge("@type" => entry)) }
+      end
+
       schema = @schemas[type.to_s]
       return errors if schema.nil?
 
@@ -68,11 +72,46 @@ module Crawlscope
       [{field: "unknown", issue: error.message, type: type}]
     end
 
+    # Warnings are separate from schema errors: unsupported types and missing
+    # recommendations do not make the document invalid.
+    def warnings(item)
+      return item.flat_map { |entry| warnings(entry) } if item.is_a?(Array)
+      return [] unless item.is_a?(Hash)
+
+      findings = warnings(item["@graph"])
+      Array(item["@type"]).each do |type|
+        schema = @schemas[type.to_s]
+        unless schema
+          findings << {code: :structured_data_unsupported_type, field: "@type", type: type, issue: "has no registered validation schema"}
+          next
+        end
+
+        findings.concat(recommendation_warnings(item, schema, type))
+        if type == "Dataset" && item.key?("distribution") && registered?("DataDownload")
+          downloads = item["distribution"].is_a?(Array) ? item["distribution"] : [item["distribution"]]
+          downloads.grep(Hash).each do |download|
+            findings.concat(recommendation_warnings(download, fetch("DataDownload"), "DataDownload"))
+          end
+        end
+      end
+      findings
+    end
+
     def to_h
       @schemas.dup
     end
 
     private
+
+    def recommendation_warnings(item, schema, type)
+      Array(schema[:recommended] || schema["recommended"]).filter_map do |property|
+        value = item[property.to_s]
+        missing = value.nil? || (value.respond_to?(:empty?) && value.empty?) || (value.is_a?(String) && value.strip.empty?)
+        next unless missing
+
+        {code: :structured_data_missing_recommended_property, field: property.to_s, type: type, issue: "is recommended"}
+      end
+    end
 
     def value_at_fragment(item, fragment)
       fragment.to_s.delete_prefix("#/").split("/").reduce(item) do |value, key|

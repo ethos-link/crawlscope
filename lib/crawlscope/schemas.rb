@@ -388,6 +388,39 @@ module Crawlscope
       ]
     }.freeze
 
+    DATA_DOWNLOAD = {
+      type: "object",
+      required: %w[contentUrl],
+      recommended: %w[encodingFormat],
+      properties: {
+        contentUrl: {type: "string", format: "uri"},
+        encodingFormat: {type: "string", minLength: 1}
+      }
+    }.freeze
+
+    DATA_CATALOG = {
+      type: "object",
+      properties: {
+        name: {type: "string", minLength: 1},
+        description: {type: "string"},
+        url: {type: "string", format: "uri"}
+      }
+    }.freeze
+
+    DATASET = {
+      type: "object",
+      required: %w[name description],
+      recommended: %w[alternateName creator citation funder identifier isAccessibleForFree keywords license measurementTechnique sameAs spatialCoverage temporalCoverage variableMeasured version url includedInDataCatalog distribution],
+      properties: {
+        name: {type: "string", minLength: 1},
+        description: {type: "string", minLength: 50, maxLength: 5000},
+        license: {anyOf: [{type: "string", format: "uri"}, {type: "object", required: ["url"], properties: {url: {type: "string", format: "uri"}}}]},
+        isAccessibleForFree: {type: "boolean"},
+        url: {type: "string", format: "uri"},
+        distribution: {anyOf: [DATA_DOWNLOAD, {type: "array", minItems: 1, items: DATA_DOWNLOAD}]}
+      }
+    }.freeze
+
     def self.schemas
       {
         "FAQPage" => FAQ_PAGE,
@@ -407,7 +440,10 @@ module Crawlscope
         "Event" => EVENT,
         "VideoObject" => VIDEO_OBJECT,
         "WebPage" => WEB_PAGE,
-        "JobPosting" => JOB_POSTING
+        "JobPosting" => JOB_POSTING,
+        "Dataset" => DATASET,
+        "DataCatalog" => DATA_CATALOG,
+        "DataDownload" => DATA_DOWNLOAD
       }
     end
   end

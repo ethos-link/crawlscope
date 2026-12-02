@@ -37,6 +37,20 @@ in the README; the shared workflow does not inherit another gem's permission.
 
 ## Next Release
 
+### Structured-data warnings
+
+Direct audit JSON reports now include `validation_warnings` beside
+`validation_errors`. Update consumers with strict report schemas to accept
+the new field. Ruby consumers can read `Entry#warnings`; warnings do not
+change `Outcome#ok?`. Sitemap reports include two new advisory issue codes:
+`structured_data_unsupported_type` and
+`structured_data_missing_recommended_property`.
+
+Custom registry implementations must implement `warnings(item)` alongside
+`validate(item)`, or subclass `Crawlscope::SchemaRegistry`. Custom schemas can
+declare a `recommended` list to enable missing-property warnings. Hosts with
+their own Dataset schema can retain stricter licensing rules.
+
 ### Paginated link evidence
 
 Set `config.pagination_parameters` or

@@ -3,7 +3,11 @@
 module Crawlscope
   module StructuredData
     class Validator
-      Finding = Data.define(:code, :source, :type, :errors, :paths)
+      Finding = Data.define(:code, :source, :type, :errors, :paths) do
+        def warning?
+          %i[structured_data_unsupported_type structured_data_missing_recommended_property].include?(code)
+        end
+      end
       Validation = Data.define(:items, :findings)
 
       def initialize(schema_registry:)
@@ -41,6 +45,9 @@ module Crawlscope
         end
         errors = @schema_registry.validate(data)
         findings << finding(:structured_data_schema_error, item, errors) unless errors.empty?
+        @schema_registry.warnings(data).group_by { |warning| [warning.fetch(:code), warning.fetch(:type)] }.each do |(code, type), warnings|
+          findings << Finding.new(code: code, source: item.source, type: type, errors: warnings.map { |warning| warning.except(:code) }, paths: [])
+        end
         findings
       end
 

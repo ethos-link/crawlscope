@@ -19,6 +19,8 @@ module Crawlscope
         else
           report_failures(report)
         end
+
+        @io.puts("#{report.warning_url_count} of #{report.total} URLs have validation warnings.") if report.warning_url_count.positive?
       end
 
       def details(result, debug:, renderer:)
@@ -87,6 +89,10 @@ module Crawlscope
         @io.puts("Structured data found: #{entry.structured_items.size} (JSON-LD: #{entry.json_ld_count}, Microdata: #{entry.microdata_count})")
         report_debug(entry) if debug && entry.structured_items.any?
         report_validation(entry)
+        entry.warnings.each do |warning|
+          @io.puts("Warning (#{source_label(warning[:source])}):")
+          warning[:errors].each { |error| @io.puts("  - #{ErrorFormatter.format(error)}") }
+        end
         @io.puts("")
       end
 

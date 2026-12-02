@@ -38,11 +38,41 @@ Checks:
 - malformed JSON-LD
 - missing required fields for supported schema types
 - schema validation failures from the configured registry
+- unsupported top-level and graph schema types
+- missing recommended properties in registered schemas
 - direct URL structured-data audits through `crawlscope:validate:ldjson`
 
 Sitemap and direct URL audits share the same document validator, including
 missing `@type` checks. Direct URL audits treat missing markup as a failure;
 sitemap audits retain their warning severity for structured-data findings.
+
+### Schema warnings
+
+An unregistered type produces `structured_data_unsupported_type`. It is not
+proof of invalid markup: Crawlscope has no schema to validate it against.
+Missing recommended fields produce `structured_data_missing_recommended_property`.
+Both are advisory findings in sitemap and direct audits. Direct audits retain
+their successful exit status if only warnings are present and include them in
+the console and JSON report. Missing required properties remain validation
+errors.
+
+The Dataset schema follows [Google's dataset metadata guidance](https://developers.google.com/search/docs/appearance/structured-data/dataset).
+It requires a name and description and validates download URLs when distributions
+are supplied. The registry also checks recommended dataset properties (including
+license) and download formats. Some recommendations only apply to certain
+datasets; a warning is an invitation to review applicability, not to invent
+metadata. DataCatalog and DataDownload are registered independently.
+
+Hosts can declare recommended properties in custom schemas using a
+`recommended` list alongside JSON Schema's `required` list:
+
+```ruby
+registry.register("Dataset", {
+  type: "object",
+  required: %w[name description],
+  recommended: %w[license creator]
+})
+```
 
 ### Required types by URL
 
@@ -130,6 +160,9 @@ Checks:
 - `SoftwareApplication`
 - `WebApplication`
 - `WebSite`
+- `Dataset`
+- `DataCatalog`
+- `DataDownload`
 
 The default schema definitions live in `Crawlscope::Schemas`; `Crawlscope::SchemaRegistry` owns registration and validation.
 

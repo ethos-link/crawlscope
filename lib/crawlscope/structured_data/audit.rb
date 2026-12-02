@@ -36,15 +36,19 @@ module Crawlscope
         ).call
       end
 
-      def build_validation_errors(page)
+      def build_validation(page)
         validation = Validator.new(schema_registry: @schema_registry).call(
           html: page.body, required_types: @required_types ? @required_types.call(page.url) : []
         )
         structured_items = validation.items.map { |item| {data: item.data, source: item.source} }
-        errors = validation.findings.map do |finding|
+        warning_findings, error_findings = validation.findings.partition(&:warning?)
+        errors = error_findings.map do |finding|
           {errors: finding.errors, source: finding.source, type: finding.type}
         end
-        [structured_items, errors]
+        warnings = warning_findings.map do |finding|
+          {code: finding.code, errors: finding.errors, source: finding.source, type: finding.type}
+        end
+        [structured_items, errors, warnings]
       end
 
       def validate_url(url, fetcher)
@@ -74,12 +78,13 @@ module Crawlscope
             skipped_reason: "non-html"
           )
         else
-          structured_items, errors = build_validation_errors(page)
+          structured_items, errors, warnings = build_validation(page)
           Page.new(
             url: url,
             status: page.status,
             structured_items: structured_items,
             errors: errors,
+            warnings: warnings,
             fetch_error: nil,
             content_type: content_type,
             skipped_reason: nil

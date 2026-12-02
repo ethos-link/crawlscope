@@ -27,7 +27,9 @@ class CrawlscopeStructuredDataAuditTest < Minitest::Test
         context: {schema_registry: config.schema_registry})
 
       assert_equal expected_ok, outcome.ok?, data.inspect
-      assert_equal expected_ok ? [] : [:structured_data_missing_required_type], issues.map(&:code), data.inspect
+      expected_codes = expected_ok ? [] : [:structured_data_missing_required_type]
+      expected_codes.unshift(:structured_data_unsupported_type) if data["@type"] == "ItemList"
+      assert_equal expected_codes, issues.map(&:code), data.inspect
       unless expected_ok
         assert_equal "page", outcome.entries.first.errors.first.fetch(:source)
         assert_equal "Article or BlogPosting or NewsArticle", outcome.entries.first.errors.first.fetch(:type)
@@ -61,6 +63,40 @@ class CrawlscopeStructuredDataAuditTest < Minitest::Test
       assert_equal schema_issue.details[:errors], outcome.entries.first.errors.first[:errors] if schema_issue
       assert browser.closed
     end
+  end
+
+  def test_warnings_are_reported_without_failing_either_audit
+    dataset = {
+      "@type" => "Dataset",
+      "name" => "Rating dataset",
+      "description" => "Aggregated ratings and review counts across local businesses.",
+      "distribution" => {"@type" => "DataDownload", "contentUrl" => "https://example.com/data.csv"}
+    }
+    data = [dataset, {"@type" => "UnsupportedThing"}]
+    page = html_page(url: "https://example.com/data", body: %(<script type="application/ld+json">#{JSON.generate(data)}</script>))
+    config = Crawlscope::Configuration.new
+    config.browser_factory = -> { -> { FakeBrowser.new(page: page) } }
+    config.renderer = :browser
+    config.output = StringIO.new
+
+    outcome = Crawlscope::StructuredData::Check.new(configuration: config).call(urls: [page.url], summary: true)
+    assert outcome.ok?
+    entry = outcome.entries.first
+    assert_empty entry.errors
+    warnings = entry.warnings
+    assert_includes warnings.map { |warning| warning[:code] }, :structured_data_unsupported_type
+    assert_includes warnings.flat_map { |warning| warning[:errors].map { |error| error[:field] } }, "license"
+    assert_includes warnings.flat_map { |warning| warning[:errors].map { |error| error[:field] } }, "encodingFormat"
+    assert_includes config.output.string, "1 of 1 URLs have validation warnings."
+    assert_includes config.output.string, "Dataset.license: is recommended"
+    assert_includes config.output.string, "UnsupportedThing.@type: has no registered validation schema"
+    assert_equal warnings, Crawlscope::StructuredData::Report.new(outcome).results.fetch(page.url).fetch(:validation_warnings)
+
+    issues = Crawlscope::IssueCollection.new
+    config.rule_registry.rules_for([:structured_data]).first.call(urls: [page.url], pages: [page], issues: issues,
+      context: {schema_registry: config.schema_registry})
+    assert_equal warnings.map { |warning| warning[:code] }.sort, issues.map(&:code).sort
+    assert issues.all? { |issue| issue.severity == :warning }
   end
 
   class FakeBrowser
