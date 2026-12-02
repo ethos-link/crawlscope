@@ -142,6 +142,37 @@ class CrawlscopeSchemaRegistryTest < Minitest::Test
     assert_equal "Unknown Crawlscope rules: unknown", error.message
   end
 
+  def test_dataset_required_properties_and_download_validation
+    registry = Crawlscope::SchemaRegistry.default
+    dataset = {"@type" => "Dataset", "name" => "Ratings", "description" => "Aggregated local business ratings and review counts."}
+    assert_empty registry.validate(dataset)
+    refute_empty registry.validate(dataset.except("name"))
+    refute_empty registry.validate(dataset.merge("description" => "Too short"))
+    refute_empty registry.validate(dataset.merge("distribution" => [{"@type" => "DataDownload"}]))
+    refute_empty registry.validate(dataset.merge("license" => 42))
+    assert_empty registry.validate(dataset.merge("license" => {"@type" => "CreativeWork", "url" => "https://example.com/license"}))
+    assert_empty registry.validate(dataset.merge("distribution" => [{"@type" => "DataDownload", "contentUrl" => "https://example.com/data.csv"}]))
+    assert_includes registry.warnings(dataset).map { |warning| warning[:field] }, "license"
+    refute_includes registry.warnings(dataset.merge("license" => "https://example.com/license")).map { |warning| warning[:field] }, "license"
+    assert_includes registry.warnings(dataset.merge("license" => "")).map { |warning| warning[:field] }, "license"
+    assert registry.registered?("DataCatalog")
+    assert registry.registered?("DataDownload")
+  end
+
+  def test_warnings_respect_registered_recommendations_and_multiple_types
+    registry = Crawlscope::SchemaRegistry.default
+    registry.register("CustomThing", {type: "object", recommended: %w[available name]})
+    data = {"@type" => ["CustomThing", "UnregisteredThing"], "available" => false}
+    warnings = registry.warnings(data)
+    assert_equal %w[name @type], warnings.map { |warning| warning[:field] }
+    assert_empty registry.validate(data)
+    assert_empty registry.warnings(data.merge("@type" => "CustomThing", "name" => "Example"))
+    assert_empty registry.warnings({"@type" => "WebPage"})
+    assert_equal warnings, registry.warnings({"@graph" => [data]})
+    assert_equal warnings, registry.dup.warnings(data)
+    refute_empty registry.validate({"@type" => ["WebPage", "Article"]})
+  end
+
   def test_validate_accepts_arrays_graphs_unknown_types_and_non_hashes
     registry = Crawlscope::SchemaRegistry.default
 

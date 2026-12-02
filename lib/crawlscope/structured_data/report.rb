@@ -33,6 +33,10 @@ module Crawlscope
         entries.size
       end
 
+      def warning_url_count
+        entries.count { |entry| entry.warnings.any? }
+      end
+
       def validation_errors
         entries.select { |entry| entry.failure_kind == :validation }
       end
@@ -50,6 +54,7 @@ module Crawlscope
             error: entry.fetch_error,
             structured_data_found: false,
             validation_errors: [],
+            validation_warnings: [],
             json_ld_count: 0
           }
         else
@@ -58,6 +63,7 @@ module Crawlscope
             error: nil,
             structured_data_found: entry.structured_data_found?,
             validation_errors: entry.errors.flat_map { |error| error[:errors] },
+            validation_warnings: entry.warnings,
             json_ld_count: entry.json_ld_count,
             skipped_reason: entry.skipped_reason,
             content_type: entry.content_type
