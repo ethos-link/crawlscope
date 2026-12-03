@@ -3,6 +3,35 @@
 Run `bundle exec rake verify` locally before pushing or preparing a release.
 GitHub Actions runs commitlint and release packaging/publication only.
 
+## 0.13.0
+
+### Shared structured data generation
+
+Update the host's Crawlscope dependency to 0.13.0 and run
+`bundle update crawlscope --conservative`. Require `crawlscope` at the
+structured-data generation boundary (the builder does not load the HTTP,
+HTML parsing or validation stack).
+
+Replace application-local generic constructors with
+`Crawlscope::StructuredData::Builder.new(base_url:, organization:, language:)`.
+Pass actual application facts into its named constructors; retain domain
+mapping, publication policy, licensing and pricing in the host. Use
+`builder.node(type, **properties)` for additional types and
+`builder.graph(*nodes)` for a shared JSON-LD context. Constructors return
+string-keyed hashes. Snake-case symbol keys become Schema.org keys, nil
+properties are omitted, and false and zero are preserved. Explicitly supply
+dates, authors, ratings and other factual values.
+
+Use `Crawlscope::StructuredData::Serialization.json(data)` for the script
+payload. Register those exact bytes with the host's CSP implementation and
+render the payload as raw script content. Do not HTML-escape it again.
+
+Update audit expectations for newly validated TechArticle and place types.
+Configure `required_structured_data_types` from actual host page semantics,
+not crawler guesses. Retain stricter host-specific registry extensions, such
+as dataset licensing. Verify rendered markup and both audit paths before
+removing superseded helpers. See [the builder API](README.md#build-structured-data).
+
 ## 0.9.1
 
 Development and release tooling uses Gemkit 0.3.1. Update the gem and workflow
