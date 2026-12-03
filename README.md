@@ -82,6 +82,66 @@ gem "ferrum"
 
 `crawlscope` only loads Ferrum when you run in browser mode. Install a compatible Chrome or Chromium executable as well.
 
+## Build structured data
+
+Use the builder to express application-owned facts as Schema.org JSON-LD.
+It does not fetch pages, run a validation audit, or depend on Rails.
+
+```ruby
+require "crawlscope"
+
+schema = Crawlscope::StructuredData::Builder.new(
+  base_url: "https://example.com",
+  organization: {name: "Example", logo: "https://example.com/logo.png"},
+  language: "en"
+)
+
+article = schema.article(
+  headline: "A guide",
+  date_published: Date.new(2026, 1, 2),
+  main_entity_of_page: "https://example.com/guide",
+  author: schema.person(name: "Jane Smith")
+)
+breadcrumbs = schema.breadcrumb([
+  {name: "Home", item: "https://example.com"},
+  {name: "A guide", item: "https://example.com/guide"}
+])
+payload = Crawlscope::StructuredData::Serialization.json(
+  schema.graph(article, breadcrumbs)
+)
+```
+
+Constructors return ordinary hashes with string Schema.org keys. Snake-case
+symbol keys become lower camel case, and `:id` becomes `"@id"`; literal string
+keys are preserved. Dates and times become ISO 8601 strings. Nil hash values
+are omitted; zero and false remain. Nested nodes and graphs inherit the
+standard context. Other properties can be supplied explicitly as keywords.
+
+- Identity: `organization`, `person`, `website`.
+- Navigation: `webpage`, `collection_page`, `item_list(items)`, `breadcrumb(items)`.
+- Editorial: `article`, `faq(items)` (question/answer pairs), `how_to(name:, steps:)`.
+- Commercial: `software_application`, `web_application`, `product`, `offer`.
+- Places: `local_business(name:, type:)`, `postal_address`, `geo_coordinates`,
+  `opening_hours`.
+- Research: `dataset`, `data_catalog`, `data_download`.
+- Extension: `node(type, **properties)` for other Schema.org types.
+
+The builder numbers breadcrumb, list and instruction entries from one. The
+configured organization becomes the default publisher for articles and
+applications; the configured language applies to articles, web pages, websites
+and datasets. Override these defaults per call, including with nil to omit them.
+The base URL is the default organization and website URL; other URLs must come
+from the host. Publish only accurate facts that correspond to the page. The
+builder does not infer ratings, dates, price, license, author or place category.
+
+`Serialization.json` returns a JSON string escaped for a script element;
+it is not marked HTML-safe. Rails applications can insert the payload as raw
+content in a JSON-LD script after registering it with their own CSP policy.
+Keep nonce, script hashes and HTML rendering in the host. Use the same
+`SchemaRegistry` or the independent HTML validator in tests. Constructors do
+not automatically validate; unsupported types remain available through
+`node` and can be registered for validation.
+
 ## CLI Usage
 
 Validate a site from its default sitemap:

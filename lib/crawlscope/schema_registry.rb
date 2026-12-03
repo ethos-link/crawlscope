@@ -36,13 +36,7 @@ module Crawlscope
         return item.flat_map { |entry| validate(entry) }
       end
 
-      errors = []
-
-      if item.is_a?(Hash) && item["@graph"].is_a?(Array)
-        item["@graph"].each do |graph_item|
-          errors.concat(validate(graph_item))
-        end
-      end
+      errors = graph_errors(item)
 
       type = item.is_a?(Hash) ? item["@type"] : nil
       return errors if type.nil?
@@ -102,6 +96,17 @@ module Crawlscope
     end
 
     private
+
+    def graph_errors(item)
+      return [] unless item.is_a?(Hash) && item["@graph"].is_a?(Array)
+
+      item["@graph"].flat_map do |node|
+        if node.is_a?(Hash) && item.key?("@context") && !node.key?("@context")
+          node = node.merge("@context" => item["@context"])
+        end
+        validate(node)
+      end
+    end
 
     def recommendation_warnings(item, schema, type)
       Array(schema[:recommended] || schema["recommended"]).filter_map do |property|

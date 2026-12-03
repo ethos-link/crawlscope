@@ -47,11 +47,11 @@ module Crawlscope
       type: "object",
       required: ["@type", "headline"],
       properties: {
-        "@type" => {enum: ["Article", "NewsArticle", "BlogPosting"]},
+        "@type" => {enum: ["Article", "NewsArticle", "BlogPosting", "TechArticle"]},
         :headline => {type: "string", maxLength: 110},
         :image => {type: "string", format: "uri"},
-        :datePublished => {type: "string", format: "date-time"},
-        :dateModified => {type: "string", format: "date-time"},
+        :datePublished => DATE_OR_DATE_TIME,
+        :dateModified => DATE_OR_DATE_TIME,
         :author => {type: "object"},
         :publisher => {type: "object"}
       }
@@ -468,12 +468,71 @@ module Crawlscope
       }
     }.freeze
 
+    POSTAL_ADDRESS = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "PostalAddress"},
+        :streetAddress => {type: "string"},
+        :addressLocality => {type: "string"},
+        :addressRegion => {type: "string"},
+        :postalCode => {type: "string"},
+        :addressCountry => {type: ["string", "object"]}
+      }
+    }.freeze
+
+    GEO_COORDINATES = {
+      type: "object",
+      required: ["@type", "latitude", "longitude"],
+      properties: {
+        "@type" => {const: "GeoCoordinates"},
+        :latitude => {type: ["number", "string"]},
+        :longitude => {type: ["number", "string"]}
+      }
+    }.freeze
+
+    OPENING_HOURS = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "OpeningHoursSpecification"},
+        :dayOfWeek => {type: ["string", "array"]},
+        :opens => {type: "string"},
+        :closes => {type: "string"},
+        :validFrom => DATE_OR_DATE_TIME,
+        :validThrough => DATE_OR_DATE_TIME
+      }
+    }.freeze
+
+    PLACE_TYPES = %w[
+      LocalBusiness Hotel VacationRental Restaurant BarOrPub CafeOrCoffeeShop
+      TouristAttraction MedicalBusiness MedicalClinic Dentist VeterinaryCare
+      Pharmacy DaySpa BeautySalon HairSalon Store GroceryStore AutoRental
+      Park Museum Beach LandmarksOrHistoricalBuildings
+    ].freeze
+
+    PLACE = {
+      type: "object",
+      required: ["@type", "name"],
+      properties: {
+        "@type" => {enum: PLACE_TYPES},
+        :name => {type: "string", minLength: 1},
+        :url => {type: "string", format: "uri"},
+        :telephone => {type: "string"},
+        :address => {anyOf: [{type: "string"}, POSTAL_ADDRESS]},
+        :geo => GEO_COORDINATES,
+        :openingHoursSpecification => {anyOf: [OPENING_HOURS, {type: "array", items: OPENING_HOURS}]},
+        :specialOpeningHoursSpecification => {anyOf: [OPENING_HOURS, {type: "array", items: OPENING_HOURS}]}
+      }
+    }.freeze
+
     def self.schemas
       {
         "FAQPage" => FAQ_PAGE,
         "Article" => ARTICLE,
         "NewsArticle" => ARTICLE,
         "BlogPosting" => ARTICLE,
+        "TechArticle" => ARTICLE,
         "Organization" => ORGANIZATION,
         "SoftwareApplication" => SOFTWARE_APPLICATION,
         "WebApplication" => WEB_APPLICATION,
@@ -493,8 +552,11 @@ module Crawlscope
         "JobPosting" => JOB_POSTING,
         "Dataset" => DATASET,
         "DataCatalog" => DATA_CATALOG,
-        "DataDownload" => DATA_DOWNLOAD
-      }
+        "DataDownload" => DATA_DOWNLOAD,
+        "PostalAddress" => POSTAL_ADDRESS,
+        "GeoCoordinates" => GEO_COORDINATES,
+        "OpeningHoursSpecification" => OPENING_HOURS
+      }.merge(PLACE_TYPES.to_h { |type| [type, PLACE] })
     end
   end
 end

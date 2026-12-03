@@ -56,13 +56,13 @@ module Crawlscope
       end
 
       def missing_type_paths(data, path = "$")
-        return [] unless data.is_a?(Hash)
+        return [path] unless data.is_a?(Hash)
 
-        paths = data["@type"].to_s.strip.empty? ? [path] : []
-        if data["@graph"].is_a?(Array)
-          data["@graph"].each_with_index do |entry, index|
-            paths.concat(missing_type_paths(entry, "#{path}.@graph[#{index}]"))
-          end
+        graph = data["@graph"]
+        graph = [] unless graph.is_a?(Array)
+        paths = (data["@type"].to_s.strip.empty? && graph.empty?) ? [path] : []
+        graph.each_with_index do |entry, index|
+          paths.concat(missing_type_paths(entry, "#{path}.@graph[#{index}]"))
         end
         paths
       end
