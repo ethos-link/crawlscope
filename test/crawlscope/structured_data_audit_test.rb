@@ -28,7 +28,6 @@ class CrawlscopeStructuredDataAuditTest < Minitest::Test
 
       assert_equal expected_ok, outcome.ok?, data.inspect
       expected_codes = expected_ok ? [] : [:structured_data_missing_required_type]
-      expected_codes.unshift(:structured_data_unsupported_type) if data["@type"] == "ItemList"
       assert_equal expected_codes, issues.map(&:code), data.inspect
       unless expected_ok
         assert_equal "page", outcome.entries.first.errors.first.fetch(:source)
