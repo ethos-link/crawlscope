@@ -58,10 +58,12 @@ errors.
 
 The Dataset schema follows [Google's dataset metadata guidance](https://developers.google.com/search/docs/appearance/structured-data/dataset).
 It requires a name and description and validates download URLs when distributions
-are supplied. The registry also checks recommended dataset properties (including
-license) and download formats. Some recommendations only apply to certain
-datasets; a warning is an invitation to review applicability, not to invent
-metadata. DataCatalog and DataDownload are registered independently.
+are supplied. Warnings cover broadly applicable metadata: creator, license,
+accessibility, keywords, measured variables and URL. Context-dependent metadata
+(such as funding, coverage, versions, catalog membership and downloads) is
+validated when supplied but is not required for every dataset. Download formats
+are recommended when a distribution exists. DataCatalog and DataDownload are
+registered independently.
 
 Hosts can declare recommended properties in custom schemas using a
 `recommended` list alongside JSON Schema's `required` list:

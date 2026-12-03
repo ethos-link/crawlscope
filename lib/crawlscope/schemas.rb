@@ -338,6 +338,43 @@ module Crawlscope
       }
     }.freeze
 
+    PERSON = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "Person"},
+        :name => {type: "string", minLength: 1},
+        :url => {type: "string", format: "uri"},
+        :sameAs => {anyOf: [{type: "string", format: "uri"}, {type: "array", items: {type: "string", format: "uri"}}]},
+        :description => {type: "string"},
+        :jobTitle => {type: ["string", "object"]},
+        :worksFor => {type: ["object", "array"]}
+      }
+    }.freeze
+
+    COLLECTION_PAGE = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "CollectionPage"},
+        :name => {type: "string", minLength: 1},
+        :url => {type: "string", format: "uri"},
+        :description => {type: "string"}
+      }
+    }.freeze
+
+    ITEM_LIST = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "ItemList"},
+        :name => {type: "string"},
+        :url => {type: "string", format: "uri"},
+        :itemListElement => {anyOf: [{type: ["string", "object"]}, {type: "array", items: {type: ["string", "object"]}}]},
+        :numberOfItems => {type: "integer", minimum: 0}
+      }
+    }.freeze
+
     JOB_POSTING = {
       type: "object",
       additionalProperties: true,
@@ -410,13 +447,23 @@ module Crawlscope
     DATASET = {
       type: "object",
       required: %w[name description],
-      recommended: %w[alternateName creator citation funder identifier isAccessibleForFree keywords license measurementTechnique sameAs spatialCoverage temporalCoverage variableMeasured version url includedInDataCatalog distribution],
+      recommended: %w[creator isAccessibleForFree keywords license variableMeasured url],
       properties: {
         name: {type: "string", minLength: 1},
         description: {type: "string", minLength: 50, maxLength: 5000},
         license: {anyOf: [{type: "string", format: "uri"}, {type: "object", required: ["url"], properties: {url: {type: "string", format: "uri"}}}]},
         isAccessibleForFree: {type: "boolean"},
         url: {type: "string", format: "uri"},
+        alternateName: {type: ["string", "array"]},
+        citation: {type: ["string", "object", "array"]},
+        funder: {type: ["object", "array"]},
+        identifier: {type: ["string", "object", "array"]},
+        sameAs: {anyOf: [{type: "string", format: "uri"}, {type: "array", items: {type: "string", format: "uri"}}]},
+        version: {type: ["string", "number"]},
+        measurementTechnique: {type: ["string", "object", "array"]},
+        spatialCoverage: {type: ["string", "object", "array"]},
+        temporalCoverage: {type: ["string", "array"]},
+        includedInDataCatalog: {type: ["object", "array"]},
         distribution: {anyOf: [DATA_DOWNLOAD, {type: "array", minItems: 1, items: DATA_DOWNLOAD}]}
       }
     }.freeze
@@ -440,6 +487,9 @@ module Crawlscope
         "Event" => EVENT,
         "VideoObject" => VIDEO_OBJECT,
         "WebPage" => WEB_PAGE,
+        "Person" => PERSON,
+        "CollectionPage" => COLLECTION_PAGE,
+        "ItemList" => ITEM_LIST,
         "JobPosting" => JOB_POSTING,
         "Dataset" => DATASET,
         "DataCatalog" => DATA_CATALOG,

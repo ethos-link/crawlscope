@@ -142,6 +142,30 @@ class CrawlscopeSchemaRegistryTest < Minitest::Test
     assert_equal "Unknown Crawlscope rules: unknown", error.message
   end
 
+  def test_common_schema_types_validate_properties_without_unsupported_warnings
+    registry = Crawlscope::SchemaRegistry.default
+    [
+      [{"@type" => "Person", "name" => "Example", "sameAs" => ["https://example.com/author"]}, "name"],
+      [{"@type" => "CollectionPage", "name" => "Guides", "url" => "https://example.com/guides"}, "url"],
+      [{"@type" => "ItemList", "itemListElement" => [{"@type" => "ListItem", "position" => 1}]}, "itemListElement"]
+    ].each do |item, field|
+      assert_empty registry.warnings(item)
+      assert_empty registry.validate(item)
+      refute_empty registry.validate(item.merge(field => 42))
+    end
+  end
+
+  def test_dataset_recommendations_do_not_assume_optional_context
+    registry = Crawlscope::SchemaRegistry.default
+    dataset = {"@type" => "Dataset", "name" => "Ratings", "description" => "Aggregated local business ratings and review counts.",
+               "creator" => {"@type" => "Organization", "name" => "Example"}, "license" => "https://example.com/license",
+               "isAccessibleForFree" => true, "keywords" => ["ratings"], "variableMeasured" => ["rating"],
+               "url" => "https://example.com/ratings"}
+    assert_empty registry.warnings(dataset)
+    refute_empty registry.validate(dataset.merge("sameAs" => 42))
+    refute_empty registry.validate(dataset.merge("version" => {}))
+  end
+
   def test_dataset_required_properties_and_download_validation
     registry = Crawlscope::SchemaRegistry.default
     dataset = {"@type" => "Dataset", "name" => "Ratings", "description" => "Aggregated local business ratings and review counts."}
