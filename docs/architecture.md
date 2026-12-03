@@ -34,6 +34,8 @@ lib/crawlscope/
     serialization.rb       JSON payload escaping for script elements
     document.rb            JSON-LD and microdata extraction
     validator.rb           Shared parse, type-presence, and schema validation
+    schema_validation.rb   Schema traversal and JSON Schema error details
+    schema_recommendations.rb  Advisory properties and unsupported types
     entry.rb               Per-URL outcome and failure classification
     outcome.rb             Overall success derived from entries
     audit.rb               Fetches direct URLs and adapts validation findings
@@ -58,6 +60,13 @@ host owns page semantics, factual values, CSP and rendering. Serialization
 escapes the JSON payload without depending on Rails. The registry validates
 known structural contracts, including inherited graph context, but cannot
 establish factual accuracy or search-engine eligibility.
+
+`SchemaRegistry` owns type registration, lookup and independent registry
+copies. Its existing validation and warning APIs delegate to separate
+structural and advisory checks using the current registry. Structural checks
+inherit graph context, validate each declared type and translate JSON Schema
+errors; advisory checks interpret recommended properties, including dataset
+downloads. Neither check changes the supplied document or registry.
 
 Both structured-data entry points use `StructuredData::Validator`. It returns
 items and findings without writing output or choosing command exit status.
