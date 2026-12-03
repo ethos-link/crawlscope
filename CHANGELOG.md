@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+### Upgrade instructions
+
+- Update the dependency to 0.13.0 and run `bundle update crawlscope --conservative`.
+- Replace generic host constructors with `Crawlscope::StructuredData::Builder`;
+  keep domain facts and page classification in the host.
+- Use `StructuredData::Serialization.json` for the exact CSP-registered script
+  payload. Verify newly covered place and TechArticle markup using the
+  independent validator. See the [0.13.0 upgrade guide](https://github.com/ethos-link/crawlscope/blob/v0.13.0/UPGRADE.md#0130).
+
+
 ## [0.12.1] - 2026-12-03
 
 
