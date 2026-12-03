@@ -1,9 +1,5 @@
 # frozen_string_literal: true
 
-require "json-schema"
-
-JSON::Validator.use_multi_json = false
-
 module Crawlscope
   class SchemaRegistry
     def initialize(schemas: {})
@@ -32,69 +28,11 @@ module Crawlscope
     end
 
     def validate(item)
-      if item.is_a?(Array)
-        return item.flat_map { |entry| validate(entry) }
-      end
-
-      errors = []
-
-      if item.is_a?(Hash) && item["@graph"].is_a?(Array)
-        item["@graph"].each do |graph_item|
-          errors.concat(validate(graph_item))
-        end
-      end
-
-      type = item.is_a?(Hash) ? item["@type"] : nil
-      return errors if type.nil?
-
-      if type.is_a?(Array)
-        return errors + type.flat_map { |entry| validate(item.except("@graph").merge("@type" => entry)) }
-      end
-
-      schema = @schemas[type.to_s]
-      return errors if schema.nil?
-
-      JSON::Validator.fully_validate(schema, item, errors_as_objects: true).each do |error|
-        details = {
-          field: error[:fragment].to_s.sub("#/", ""),
-          issue: error[:message],
-          type: type
-        }
-        if %w[MaxLength MinLength].include?(error[:failed_attribute])
-          value = value_at_fragment(item, error[:fragment])
-          details[:length] = value.length if value.is_a?(String)
-        end
-        errors << details
-      end
-
-      errors
-    rescue JSON::Schema::ValidationError => error
-      [{field: "unknown", issue: error.message, type: type}]
+      StructuredData::SchemaValidation.new(@schemas).call(item)
     end
 
-    # Warnings are separate from schema errors: unsupported types and missing
-    # recommendations do not make the document invalid.
     def warnings(item)
-      return item.flat_map { |entry| warnings(entry) } if item.is_a?(Array)
-      return [] unless item.is_a?(Hash)
-
-      findings = warnings(item["@graph"])
-      Array(item["@type"]).each do |type|
-        schema = @schemas[type.to_s]
-        unless schema
-          findings << {code: :structured_data_unsupported_type, field: "@type", type: type, issue: "has no registered validation schema"}
-          next
-        end
-
-        findings.concat(recommendation_warnings(item, schema, type))
-        if type == "Dataset" && item.key?("distribution") && registered?("DataDownload")
-          downloads = item["distribution"].is_a?(Array) ? item["distribution"] : [item["distribution"]]
-          downloads.grep(Hash).each do |download|
-            findings.concat(recommendation_warnings(download, fetch("DataDownload"), "DataDownload"))
-          end
-        end
-      end
-      findings
+      StructuredData::SchemaRecommendations.new(@schemas).call(item)
     end
 
     def to_h
@@ -103,33 +41,10 @@ module Crawlscope
 
     private
 
-    def recommendation_warnings(item, schema, type)
-      Array(schema[:recommended] || schema["recommended"]).filter_map do |property|
-        value = item[property.to_s]
-        missing = value.nil? || (value.respond_to?(:empty?) && value.empty?) || (value.is_a?(String) && value.strip.empty?)
-        next unless missing
-
-        {code: :structured_data_missing_recommended_property, field: property.to_s, type: type, issue: "is recommended"}
-      end
-    end
-
-    def value_at_fragment(item, fragment)
-      fragment.to_s.delete_prefix("#/").split("/").reduce(item) do |value, key|
-        case value
-        when Hash
-          value[key]
-        when Array
-          value[key.to_i] if key.match?(/\A\d+\z/)
-        end
-      end
-    end
-
     def deep_copy(value)
       case value
       when Hash
-        value.each_with_object({}) do |(key, entry), copy|
-          copy[key] = deep_copy(entry)
-        end
+        value.transform_values { |entry| deep_copy(entry) }
       when Array
         value.map { |entry| deep_copy(entry) }
       else

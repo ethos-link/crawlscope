@@ -197,6 +197,39 @@ class CrawlscopeSchemaRegistryTest < Minitest::Test
     refute_empty registry.validate({"@type" => ["WebPage", "Article"]})
   end
 
+  def test_graph_checks_preserve_context_overrides_and_finding_order
+    registry = Crawlscope::SchemaRegistry.default
+    faq = {"@type" => "FAQPage", "mainEntity" => [
+      {"@type" => "Question", "name" => "Question", "acceptedAnswer" => {"@type" => "Answer", "text" => "Answer"}}
+    ]}
+    document = {"@context" => "https://schema.org", "@type" => ["Article", "Organization"], "@graph" => [
+      faq, faq.merge("@context" => "https://example.com"), {"@type" => "Article"}
+    ]}
+
+    errors = registry.validate(document)
+
+    assert_equal %w[FAQPage Article Article Organization], errors.map { |error| error.fetch(:type) }
+    refute faq.key?("@context")
+    assert_empty registry.warnings(document)
+  end
+
+  def test_registered_recommendations_and_downloads_follow_current_registry
+    registry = Crawlscope::SchemaRegistry.new(schemas: {
+      "Dataset" => {type: "object", recommended: %w[enabled count label]},
+      "DataDownload" => {"type" => "object", "recommended" => ["encodingFormat"]}
+    })
+    dataset = {"@type" => "Dataset", "enabled" => false, "count" => 0, "label" => "  ",
+               "distribution" => [{"contentUrl" => "https://example.com/data.csv"}, {"encodingFormat" => "text/csv"}]}
+    assert_equal [["Dataset", "label"], ["DataDownload", "encodingFormat"]],
+      registry.warnings(dataset).map { |warning| warning.values_at(:type, :field) }
+    copy = registry.dup
+    copy.fetch("Dataset").fetch(:recommended) << "license"
+    assert_equal %w[label license encodingFormat], copy.warnings(dataset).map { |warning| warning.fetch(:field) }
+    assert_equal %w[label encodingFormat], registry.warnings(dataset).map { |warning| warning.fetch(:field) }
+    registry.register("DataDownload", {type: "object"})
+    assert_equal ["label"], registry.warnings(dataset).map { |warning| warning.fetch(:field) }
+  end
+
   def test_validate_accepts_arrays_graphs_unknown_types_and_non_hashes
     registry = Crawlscope::SchemaRegistry.default
 

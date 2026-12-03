@@ -29,8 +29,13 @@ lib/crawlscope/
       canonical_checks.rb  Canonical target status and inbound-link policies
       url_checks.rb        URL hygiene
   structured_data/
+    builder.rb             Typed JSON-LD constructors and instance defaults
+    properties.rb          Schema.org key and value normalization
+    serialization.rb       JSON payload escaping for script elements
     document.rb            JSON-LD and microdata extraction
     validator.rb           Shared parse, type-presence, and schema validation
+    schema_validation.rb   Schema traversal and JSON Schema error details
+    schema_recommendations.rb  Advisory properties and unsupported types
     entry.rb               Per-URL outcome and failure classification
     outcome.rb             Overall success derived from entries
     audit.rb               Fetches direct URLs and adapts validation findings
@@ -48,6 +53,20 @@ resolved incoming links once, excludes self-links and noindex targets, and
 retains full URL identity. Inbound and canonical checks ask the same graph for
 counts instead of maintaining separate counting algorithms. Path inclusion
 policy lives in `Scope`.
+
+Generation and auditing are independent. The builder maps supplied facts to
+Schema.org hashes; it never calls the schema registry or audit pipeline. The
+host owns page semantics, factual values, CSP and rendering. Serialization
+escapes the JSON payload without depending on Rails. The registry validates
+known structural contracts, including inherited graph context, but cannot
+establish factual accuracy or search-engine eligibility.
+
+`SchemaRegistry` owns type registration, lookup and independent registry
+copies. Its existing validation and warning APIs delegate to separate
+structural and advisory checks using the current registry. Structural checks
+inherit graph context, validate each declared type and translate JSON Schema
+errors; advisory checks interpret recommended properties, including dataset
+downloads. Neither check changes the supplied document or registry.
 
 Both structured-data entry points use `StructuredData::Validator`. It returns
 items and findings without writing output or choosing command exit status.
