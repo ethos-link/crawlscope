@@ -72,7 +72,10 @@ module Crawlscope
         end
 
         def report_redirect_target(target_url, grouped_links, issues, target)
-          source_urls = grouped_links.map { |link| link[:source_url] }.uniq
+          followed_links = grouped_links.reject { |link| link[:nofollow] }
+          return if followed_links.empty?
+
+          source_urls = followed_links.map { |link| link[:source_url] }.uniq
           issues.add(
             code: :internal_link_redirects,
             severity: :warning,
