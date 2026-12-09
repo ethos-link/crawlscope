@@ -111,6 +111,10 @@ payload = Crawlscope::StructuredData::Serialization.json(
 )
 ```
 
+If I18n is loaded, omitted `language:` defaults to the active locale when the
+builder is constructed. Pass an explicit language to override it or `nil` to
+omit language metadata. Standalone apps do not need I18n.
+
 Constructors return ordinary hashes with string Schema.org keys. Snake-case
 symbol keys become lower camel case, and `:id` becomes `"@id"`; literal string
 keys are preserved. Dates and times become ISO 8601 strings. Nil hash values

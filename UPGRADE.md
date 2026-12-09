@@ -3,6 +3,12 @@
 Run `bundle exec rake verify` locally before pushing or preparing a release.
 GitHub Actions runs commitlint and release packaging/publication only.
 
+## Next
+
+Structured-data builders now default to the active I18n locale when I18n is
+loaded. Pass `language: nil` to retain omission or an explicit language to
+override it. HowTo nodes use the same default as articles.
+
 ## 0.13.0
 
 ### Shared structured data generation

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "i18n"
 
 class CrawlscopeStructuredDataBuilderTest < Minitest::Test
   Builder = Crawlscope::StructuredData::Builder
@@ -27,6 +28,19 @@ class CrawlscopeStructuredDataBuilderTest < Minitest::Test
     assert_equal "https://example.com/logo.png", builder.organization.fetch("logo").fetch("url")
     article.fetch("publisher").fetch("name").replace("Other")
     assert_equal "Example", builder.organization.fetch("name")
+  end
+
+  def test_language_defaults_to_the_active_locale_but_can_be_overridden_or_omitted
+    previous = I18n.available_locales
+    I18n.available_locales = %i[en es]
+    builder = I18n.with_locale(:es) { Builder.new }
+
+    assert_equal "es", builder.article(headline: "Guide")["inLanguage"]
+    assert_equal "es", builder.how_to(name: "Guide", steps: [{name: "Start", text: "Begin"}])["inLanguage"]
+    assert_equal "en", Builder.new(language: "en").website(name: "Site")["inLanguage"]
+    refute Builder.new(language: nil).webpage(name: "Page", url: "https://example.com").key?("inLanguage")
+  ensure
+    I18n.available_locales = previous
   end
 
   def test_graph_uses_one_context_and_independently_validates
