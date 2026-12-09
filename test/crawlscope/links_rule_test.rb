@@ -461,6 +461,56 @@ class CrawlscopeLinksRuleTest < Minitest::Test
     assert_includes redirect_issue.message, "https://example.com/pricing"
   end
 
+  def test_does_not_report_redirects_reached_only_through_nofollow_links
+    issues = Crawlscope::IssueCollection.new
+    resolver = lambda do |_target_url|
+      {crawled: false, error: nil, final_url: "https://example.com/session/new", status: 200}
+    end
+
+    Crawlscope::Rules::Links.new.call(
+      urls: ["https://example.com/guide"],
+      pages: [page(url: "https://example.com/guide", body: '<main><a href="/dashboard/connections" rel="nofollow">Connections</a></main>')],
+      issues: issues,
+      context: context(resolver: resolver)
+    )
+
+    refute_includes issues.to_a.map(&:code), :internal_link_redirects
+  end
+
+  def test_reports_redirects_from_followed_links_when_nofollow_links_share_the_target
+    issues = Crawlscope::IssueCollection.new
+    resolver = lambda do |_target_url|
+      {crawled: false, error: nil, final_url: "https://example.com/session/new", status: 200}
+    end
+
+    Crawlscope::Rules::Links.new.call(
+      urls: ["https://example.com/guide", "https://example.com/article"],
+      pages: [
+        page(url: "https://example.com/guide", body: '<main><a href="/dashboard/connections" rel="nofollow">Connections</a></main>'),
+        page(url: "https://example.com/article", body: '<main><a href="/dashboard/connections">Connections</a></main>')
+      ],
+      issues: issues,
+      context: context(resolver: resolver)
+    )
+
+    redirect_issue = issues.to_a.find { |issue| issue.code == :internal_link_redirects }
+    assert redirect_issue
+    assert_equal ["https://example.com/article"], redirect_issue.details[:source_urls]
+  end
+
+  def test_still_reports_broken_nofollow_links
+    issues = Crawlscope::IssueCollection.new
+
+    Crawlscope::Rules::Links.new.call(
+      urls: ["https://example.com/guide"],
+      pages: [page(url: "https://example.com/guide", body: '<main><a href="/missing" rel="nofollow">Missing</a></main>')],
+      issues: issues,
+      context: context
+    )
+
+    assert_includes issues.to_a.map(&:code), :broken_internal_link
+  end
+
   def test_reuses_link_target_resolution_for_later_link_checks
     issues = Crawlscope::IssueCollection.new
     resolution_counts = Hash.new(0)

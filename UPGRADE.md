@@ -3,11 +3,22 @@
 Run `bundle exec rake verify` locally before pushing or preparing a release.
 GitHub Actions runs commitlint and release packaging/publication only.
 
-## Next
+## Unreleased
+
+### Structured-data language defaults
 
 Structured-data builders now default to the active I18n locale when I18n is
 loaded. Pass `language: nil` to retain omission or an explicit language to
 override it. HowTo nodes use the same default as articles.
+
+### Nofollow links are not followed redirects
+
+`internal_link_redirects` now ignores links with `rel="nofollow"`. A redirect is
+reported only when at least one followed internal link targets it, and the
+listed sources are those followed links. Broken nofollow links still produce
+`broken_internal_link`. Hosts that counted redirect warnings from intentionally
+unfollowed links, such as sign-in redirects, should expect fewer warnings. No
+configuration change is required.
 
 ## 0.13.0
 
