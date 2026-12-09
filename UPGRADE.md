@@ -5,6 +5,12 @@ GitHub Actions runs commitlint and release packaging/publication only.
 
 ## Unreleased
 
+### Structured-data language defaults
+
+Structured-data builders now default to the active I18n locale when I18n is
+loaded. Pass `language: nil` to retain omission or an explicit language to
+override it. HowTo nodes use the same default as articles.
+
 ### Nofollow links are not followed redirects
 
 `internal_link_redirects` now ignores links with `rel="nofollow"`. A redirect is

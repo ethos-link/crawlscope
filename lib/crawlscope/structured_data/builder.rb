@@ -5,7 +5,7 @@ module Crawlscope
     class Builder
       CONTEXT = Properties::CONTEXT
 
-      def initialize(base_url: nil, organization: {}, language: nil)
+      def initialize(base_url: nil, organization: {}, language: (I18n.locale.to_s if defined?(I18n)))
         @base_url = base_url&.dup
         @organization = Properties.normalize(organization)
         @language = language&.dup
@@ -54,7 +54,7 @@ module Crawlscope
       end
 
       def how_to(name:, steps:, **properties)
-        node("HowTo", name: name, step: positioned(steps, "HowToStep"), **properties)
+        node("HowTo", name: name, in_language: @language, step: positioned(steps, "HowToStep"), **properties)
       end
 
       def software_application(name:, publisher: default_publisher, **properties)
