@@ -181,6 +181,20 @@ module Crawlscope
       }
     }.freeze
 
+    SOFTWARE_SOURCE_CODE = {
+      type: "object",
+      required: ["@type"],
+      properties: {
+        "@type" => {const: "SoftwareSourceCode"},
+        :name => {type: "string"},
+        :codeRepository => {type: "string", format: "uri"},
+        :codeSampleType => {type: "string"},
+        :programmingLanguage => {type: ["string", "object"]},
+        :runtimePlatform => {type: ["string", "object"]},
+        :targetProduct => {type: "object"}
+      }
+    }.freeze
+
     WEB_APPLICATION = {
       type: "object",
       required: ["@type", "name"],
@@ -535,6 +549,7 @@ module Crawlscope
         "TechArticle" => ARTICLE,
         "Organization" => ORGANIZATION,
         "SoftwareApplication" => SOFTWARE_APPLICATION,
+        "SoftwareSourceCode" => SOFTWARE_SOURCE_CODE,
         "WebApplication" => WEB_APPLICATION,
         "HowTo" => HOW_TO,
         "ContactPage" => CONTACT_PAGE,

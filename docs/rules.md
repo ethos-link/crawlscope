@@ -160,6 +160,7 @@ Checks:
 - `Product`
 - `Review`
 - `SoftwareApplication`
+- `SoftwareSourceCode`
 - `WebApplication`
 - `WebSite`
 - `Dataset`

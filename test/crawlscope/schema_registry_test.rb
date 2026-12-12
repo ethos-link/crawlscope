@@ -166,6 +166,21 @@ class CrawlscopeSchemaRegistryTest < Minitest::Test
     refute_empty registry.validate(dataset.merge("version" => {}))
   end
 
+  def test_software_source_code_accepts_repositories_and_standalone_snippets
+    registry = Crawlscope::SchemaRegistry.default
+    source = {"@type" => "SoftwareSourceCode", "name" => "Example",
+              "codeRepository" => "https://example.com/source", "programmingLanguage" => "Ruby"}
+    snippet = {"@type" => "SoftwareSourceCode", "codeSampleType" => "inline",
+               "programmingLanguage" => {"@type" => "ComputerLanguage", "name" => "Ruby"}}
+
+    [source, snippet].each do |item|
+      assert_empty registry.warnings(item)
+      assert_empty registry.validate(item)
+    end
+    assert_equal ["codeRepository"], registry.validate(source.merge("codeRepository" => "::::")).map { |error| error.fetch(:field) }
+    assert_equal ["programmingLanguage"], registry.validate(snippet.merge("programmingLanguage" => 42)).map { |error| error.fetch(:field) }
+  end
+
   def test_dataset_required_properties_and_download_validation
     registry = Crawlscope::SchemaRegistry.default
     dataset = {"@type" => "Dataset", "name" => "Ratings", "description" => "Aggregated local business ratings and review counts."}
