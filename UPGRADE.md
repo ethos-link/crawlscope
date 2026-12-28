@@ -7,9 +7,9 @@ GitHub Actions runs commitlint and release packaging/publication only.
 
 ### Optional PageSpeed audits
 
-No changes are required for existing crawls. To adopt the new command,
-enable both Google APIs, supply the key in the execution environment and
-run the [explicit URL sample](README.md#pagespeed-and-core-web-vitals).
+No changes are required for existing crawls. Run a [PageSpeed audit](README.md#pagespeed-and-core-web-vitals)
+on a sitemap sample or explicit URLs. Lighthouse works without a key. Add a
+Google API key through Rails credentials or the environment for CrUX field data.
 Check the per-page coverage and errors before using the exit code for alerts.
 
 ### Structured-data language defaults

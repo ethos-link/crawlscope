@@ -9,11 +9,12 @@ namespace :crawlscope do
     Crawlscope::RakeTasks.link_map(url: args[:url], sitemap_path: args[:sitemap], format: args[:format], table: args[:table])
   end
 
-  desc "Measure public URLs with PageSpeed and CrUX. ENV: URL (semicolon-separated), CRAWLSCOPE_GOOGLE_API_KEY"
+  desc "Measure URLs or a sitemap with PageSpeed and optional CrUX. ENV: URL, SITEMAP, MAX_PAGES, CRAWLSCOPE_GOOGLE_API_KEY"
   task :pagespeed, [:url, :strategy] => :environment do |_task, args|
     urls = (args[:url] || ENV["URL"]).to_s.split(";").map(&:strip)
     argv = urls.flat_map { |url| ["--url", url] }
     argv.push("--strategy", args[:strategy]) if args[:strategy]
+    argv.push("--max-pages", ENV["MAX_PAGES"]) if ENV["MAX_PAGES"]
     Crawlscope::RakeTasks.run("pagespeed", argv: argv)
   end
 

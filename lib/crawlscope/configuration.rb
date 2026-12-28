@@ -11,7 +11,7 @@ module Crawlscope
     RENDERERS = %i[http browser].freeze
     DEFAULT_TIMEOUT_SECONDS = 20
 
-    attr_writer :allowed_statuses, :base_url, :browser_factory, :concurrency, :fetch_executor, :network_idle_timeout_seconds, :output, :profile_token, :renderer, :rule_registry, :schema_registry, :scroll_page, :site_name, :sitemap_path, :timeout_seconds
+    attr_writer :allowed_statuses, :base_url, :browser_factory, :concurrency, :fetch_executor, :google_api_key, :network_idle_timeout_seconds, :output, :profile_token, :renderer, :rule_registry, :schema_registry, :scroll_page, :site_name, :sitemap_path, :timeout_seconds
     attr_accessor :required_structured_data_types
 
     def allowed_statuses
@@ -66,6 +66,11 @@ module Crawlscope
       value = resolve(@pagination_parameters)
       value ||= ENV["CRAWLSCOPE_PAGINATION_PARAMETERS"].to_s.split(",")
       Array(value).map(&:strip).reject(&:empty?).uniq
+    end
+
+    def google_api_key
+      resolve(@google_api_key) || ENV["CRAWLSCOPE_GOOGLE_API_KEY"] ||
+        (Rails.application&.credentials&.dig(:crawlscope, :google_api_key) if defined?(Rails::Application))
     end
 
     def profile_token

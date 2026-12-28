@@ -103,6 +103,32 @@ because async fetch execution is only supported with HTTP rendering.
 
 `crawlscope:validate:ldjson` is separate because it directly checks the URL or semicolon-separated URLs in `URL`; it does not crawl the sitemap. Without `URL`, it checks the configured base URL, falling back to `http://localhost:3000`.
 
+## PageSpeed
+
+Use the configured public base URL and sitemap for an opt-in
+[PageSpeed audit](../README.md#pagespeed-and-core-web-vitals). The task
+defaults to `/sitemap.xml` when only the origin is configured.
+
+```sh
+bin/rails crawlscope:pagespeed
+SITEMAP=public/sitemap.xml MAX_PAGES=10 bin/rails crawlscope:pagespeed
+URL='https://example.com/;https://example.com/pricing' bin/rails crawlscope:pagespeed
+```
+
+For Core Web Vitals, add a key restricted to PageSpeed Insights and Chrome
+UX Report with `bin/rails credentials:edit`.
+
+```yaml
+crawlscope:
+  google_api_key: YOUR_GOOGLE_API_KEY
+```
+
+The audit looks up the key when it runs. An explicit `api_key:` takes priority,
+followed by `config.google_api_key` (a string or callable),
+`CRAWLSCOPE_GOOGLE_API_KEY` and finally
+`Rails.application.credentials.dig(:crawlscope, :google_api_key)`.
+Without a key, the task runs Lighthouse alone.
+
 ## Internal link map
 
 Run `bin/rails crawlscope:link_map` to export JSON using the application's

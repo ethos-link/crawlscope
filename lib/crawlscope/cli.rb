@@ -76,8 +76,12 @@ module Crawlscope
     def run_pagespeed
       urls = []
       strategy = "mobile"
+      options = {}
       parser = OptionParser.new do |opts|
-        opts.banner = "Usage: crawlscope pagespeed --url URL [--strategy mobile|desktop]"
+        opts.banner = "Usage: crawlscope pagespeed [--url URL | --sitemap PATH_OR_URL] [options]"
+        opts.on("--sitemap PATH_OR_URL", "Local sitemap or remote index") { |path| options[:sitemap_path] = path }
+        opts.on("--base-url URL", "Public origin for sitemap entries") { |url| options[:base_url] = url }
+        opts.on("--max-pages COUNT", Integer, "Maximum sitemap pages (default 5)") { |limit| options[:max_pages] = limit }
         opts.on("--url URL", "Public page sent to Google (repeatable)") { |url| urls << url }
         opts.on("--strategy DEVICE", PageSpeed::DEVICES.keys, "Device (default mobile)") { |device| strategy = device }
         opts.on("-h", "--help", "Show PageSpeed options") do
@@ -88,7 +92,8 @@ module Crawlscope
       parser.parse!(@argv)
       raise ConfigurationError, "Unexpected PageSpeed arguments" unless @argv.empty?
 
-      report = PageSpeed.new(strategy: strategy).call(urls: urls)
+      options[:sitemap_path] ||= normalized_string(ENV["SITEMAP"]) if urls.empty?
+      report = PageSpeed.new(strategy: strategy, configuration: @configuration).call(urls: urls, **options)
       @out.puts(JSON.generate(report.to_h))
       report.ok? ? 0 : 1
     end
