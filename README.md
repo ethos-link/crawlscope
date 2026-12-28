@@ -30,6 +30,54 @@ The default rule set includes:
 - content-quality checks
 - internal-link checks
 
+## PageSpeed and Core Web Vitals
+
+Run `pagespeed` only for public pages you intend to share with Google.
+Ordinary crawls never call Google. Without a key, this command requests a
+[PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)
+Lighthouse score for each selected URL. With a key, it also requests field
+measurements from the [Chrome UX Report](https://developer.chrome.com/docs/crux/api/).
+Enable both APIs in one Google Cloud project and restrict the key to those APIs.
+Set `CRAWLSCOPE_GOOGLE_API_KEY` or use [Rails credentials](docs/rails.md#pagespeed).
+Each API has its own quota. Requests run sequentially.
+
+By default, the audit uses the configured sitemap or `/sitemap.xml` on the
+configured public origin. It follows same-origin sitemap indexes, removes
+duplicates and selects up to five URLs at evenly spaced positions in the
+sorted list. The report includes the eligible count and exclusions. Use
+`--max-pages` to change the sample size or repeat `--url` to measure an exact
+list without sampling. Explicit URLs cannot contain credentials, queries or
+fragments. The audit never forwards the crawl profile token.
+
+```sh
+bundle exec crawlscope pagespeed --sitemap https://example.com/sitemap.xml
+bundle exec crawlscope pagespeed --base-url https://example.com --sitemap ./sitemap.xml --max-pages 10
+bundle exec crawlscope pagespeed --url https://example.com/ --url https://example.com/pricing --strategy desktop
+bin/rails crawlscope:pagespeed
+```
+
+```ruby
+report = Crawlscope::PageSpeed.new(strategy: "mobile").call(base_url: "https://example.com", max_pages: 10)
+puts JSON.generate(report.to_h)
+exit 1 unless report.ok?
+```
+
+The Ruby constructor accepts `api_key:` and defaults to mobile. Pass
+`api_key: nil` for Lighthouse alone. Use `call(urls: [...])` for explicit URLs.
+Read each page's `lab_score` on a 0–1 scale. Under `field`, each available
+metric has a 75th percentile (`p75`) and a [rating](https://web.dev/articles/defining-core-web-vitals-thresholds).
+LCP and INP use milliseconds. CLS is unitless. Without a key, field coverage is `disabled`.
+With a key, coverage is `complete`,
+`partial`, `unavailable` or `error`. A CrUX page with too few observations
+can have no field data even when Lighthouse returns a score.
+
+The CLI and Rake task emit JSON and exit unsuccessfully for a poor field
+metric, a provider error or an unavailable sitemap child. They retain successful results for other pages
+and sources. Missing observations alone leave the exit status successful.
+Check coverage separately when field measurements are required. Use canonical
+URLs. A different final page, origin fallback or device mismatch is an error.
+Schedule runs and retain reports in the calling application or monitoring system.
+
 ## Internal link map
 
 Run `crawlscope link-map --url https://example.com` to export a sitemap-based

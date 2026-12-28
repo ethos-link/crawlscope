@@ -39,7 +39,12 @@ class CrawlscopeLoaderTest < Minitest::Test
       app = Class.new(Rails::Application)
       app.config.eager_load = false
       app.load_tasks
-      %w[validate validate:ldjson validate:indexability validate:content_quality].each do |task|
+      ENV.delete("CRAWLSCOPE_GOOGLE_API_KEY")
+      Rails.application.credentials.config[:crawlscope] = {google_api_key: "from-rails"}
+      abort "credentials missing" unless Crawlscope.configuration.google_api_key == "from-rails"
+      ENV["CRAWLSCOPE_GOOGLE_API_KEY"] = "from-env"
+      abort "override missing" unless Crawlscope.configuration.google_api_key == "from-env"
+      %w[pagespeed validate validate:ldjson validate:indexability validate:content_quality].each do |task|
         abort "task missing: \#{task}" unless Rake::Task.task_defined?("crawlscope:\#{task}")
       end
     RUBY
