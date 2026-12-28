@@ -5,6 +5,13 @@ GitHub Actions runs commitlint and release packaging/publication only.
 
 ## Unreleased
 
+### Optional PageSpeed audits
+
+No changes are required for existing crawls. To adopt the new command,
+enable both Google APIs, supply the key in the execution environment and
+run the [explicit URL sample](README.md#pagespeed-and-core-web-vitals).
+Check the per-page coverage and errors before using the exit code for alerts.
+
 ### Structured-data language defaults
 
 Structured-data builders now default to the active I18n locale when I18n is

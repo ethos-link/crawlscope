@@ -30,6 +30,46 @@ The default rule set includes:
 - content-quality checks
 - internal-link checks
 
+## PageSpeed and Core Web Vitals
+
+Use `pagespeed` for a small sample of public pages. Each distinct URL goes to
+two Google APIs. The command requests a [PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)
+Lighthouse score and separate [Chrome UX Report](https://developer.chrome.com/docs/crux/api/)
+field measurements. Ordinary crawls never call these APIs.
+
+Enable PageSpeed Insights and Chrome UX Report in the same Google Cloud
+project. Restrict a key to those APIs and set `CRAWLSCOPE_GOOGLE_API_KEY` in
+your secret store. Supply only public HTTP(S) pages you intend to share with
+Google. Credentials, queries and fragments are rejected. The command does
+not discover pages, use a configured base URL or send the crawl profile token.
+Each API has its own quota. Requests run sequentially.
+
+```sh
+bundle exec crawlscope pagespeed --url https://example.com/ --url https://example.com/pricing
+bundle exec crawlscope pagespeed --url https://example.com/ --strategy desktop
+URL='https://example.com/;https://example.com/pricing' bin/rails crawlscope:pagespeed
+```
+
+```ruby
+report = Crawlscope::PageSpeed.new(strategy: "mobile").call(urls: ["https://example.com/"])
+puts JSON.generate(report.to_h)
+exit 1 unless report.ok?
+```
+
+The Ruby constructor also accepts `api_key:`. Mobile is the default.
+Read each page's `lab_score` on a 0–1 scale. Under `field`, each available
+metric has a 75th percentile (`p75`) and a [rating](https://web.dev/articles/defining-core-web-vitals-thresholds).
+LCP and INP use milliseconds. CLS is unitless. Coverage is `complete`,
+`partial`, `unavailable` or `error`. A CrUX page with too few observations
+can have no field data even when Lighthouse returns a score.
+
+The CLI and Rake task emit JSON and exit unsuccessfully for a poor field
+metric or a provider error. They retain successful results for other pages
+and sources. Missing observations alone leave the exit status successful.
+Check coverage separately when field measurements are required. Use canonical
+URLs. A different final page, origin fallback or device mismatch is an error.
+Schedule runs and retain reports in the calling application or monitoring system.
+
 ## Internal link map
 
 Run `crawlscope link-map --url https://example.com` to export a sitemap-based

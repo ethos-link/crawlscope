@@ -29,6 +29,8 @@ module Crawlscope
         run_validate
       when "ldjson"
         run_ldjson
+      when "pagespeed"
+        run_pagespeed
       when "link-map"
         run_link_map
       when "version", "--version", "-v"
@@ -59,14 +61,36 @@ module Crawlscope
           crawlscope ldjson --url https://example.com/page [options]
           crawlscope link-map --url https://example.com [options]
           crawlscope link-map diff BEFORE.json AFTER.json
+          crawlscope pagespeed --url https://example.com/page [options]
           crawlscope version
 
         Commands:
           validate    Audit URLs for metadata, structured data, uniqueness, and links
           ldjson      Validate structured data on one or more URLs
           link-map    Inspect and compare internal link graphs
+          pagespeed   Measure Lighthouse performance and Core Web Vitals
           version     Print the gem version
       TEXT
+    end
+
+    def run_pagespeed
+      urls = []
+      strategy = "mobile"
+      parser = OptionParser.new do |opts|
+        opts.banner = "Usage: crawlscope pagespeed --url URL [--strategy mobile|desktop]"
+        opts.on("--url URL", "Public page sent to Google (repeatable)") { |url| urls << url }
+        opts.on("--strategy DEVICE", PageSpeed::DEVICES.keys, "Device (default mobile)") { |device| strategy = device }
+        opts.on("-h", "--help", "Show PageSpeed options") do
+          @out.puts(opts)
+          return 0
+        end
+      end
+      parser.parse!(@argv)
+      raise ConfigurationError, "Unexpected PageSpeed arguments" unless @argv.empty?
+
+      report = PageSpeed.new(strategy: strategy).call(urls: urls)
+      @out.puts(JSON.generate(report.to_h))
+      report.ok? ? 0 : 1
     end
 
     def run_link_map
